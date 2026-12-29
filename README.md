@@ -114,3 +114,9 @@ Contributions are welcome! Please follow these steps:
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
+
+## Student achievements
+
+1. Apply `supabase/migrations/20261229000000_achievements.sql` (Supabase SQL editor or `supabase db push`).
+2. In Admin → Achievements, choose the event, fill from a contest submission or type the details, set the rank, then save the draft.
+3. Test the link and select **Publish**. Only published entries appear on `/achievements` and the homepage.

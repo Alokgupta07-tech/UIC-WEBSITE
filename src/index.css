@@ -10,42 +10,42 @@
 @layer base {
   :root {
     /* Unstop-inspired purple/blue palette */
-    --background: 0 0% 100%;
-    --foreground: 240 10% 10%;
+    --background: 40 23% 98%;
+    --foreground: 255 22% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 10%;
+    --card-foreground: 255 22% 12%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 10%;
 
     /* Primary: Unstop Purple */
-    --primary: 262 83% 58%;
+    --primary: 265 62% 46%;
     --primary-foreground: 0 0% 100%;
 
     /* Secondary: Unstop Blue */
-    --secondary: 220 90% 56%;
+    --secondary: 250 55% 44%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 5% 45%;
+    --muted: 40 14% 94%;
+    --muted-foreground: 255 8% 40%;
 
     /* Accent: Gradient mix */
-    --accent: 270 70% 95%;
-    --accent-foreground: 262 83% 40%;
+    --accent: 265 40% 94%;
+    --accent-foreground: 265 62% 36%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 262 83% 58%;
+    --border: 40 12% 88%;
+    --input: 40 12% 88%;
+    --ring: 265 62% 46%;
 
     --radius: 0.75rem;
 
     /* Custom Unstop gradient colors */
-    --gradient-start: 262 83% 58%;
-    --gradient-end: 220 90% 56%;
+    --gradient-start: 265 62% 46%;
+    --gradient-end: 250 55% 44%;
     
     /* Success/Warning colors */
     --success: 142 76% 36%;
@@ -64,20 +64,20 @@
   }
 
   .dark {
-    --background: 240 10% 6%;
+    --background: 255 16% 9%;
     --foreground: 0 0% 95%;
 
-    --card: 240 10% 10%;
+    --card: 255 15% 12%;
     --card-foreground: 0 0% 95%;
 
-    --popover: 240 10% 10%;
+    --popover: 255 15% 12%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 262 83% 65%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 265 75% 70%;
+    --primary-foreground: 255 22% 10%;
 
-    --secondary: 220 90% 60%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 250 70% 72%;
+    --secondary-foreground: 255 22% 10%;
 
     --muted: 240 5% 18%;
     --muted-foreground: 240 5% 65%;
@@ -88,12 +88,12 @@
     --destructive: 0 62% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 240 5% 20%;
-    --input: 240 5% 20%;
-    --ring: 262 83% 65%;
+    --border: 255 10% 22%;
+    --input: 255 10% 22%;
+    --ring: 265 75% 70%;
 
-    --gradient-start: 262 83% 65%;
-    --gradient-end: 220 90% 60%;
+    --gradient-start: 265 75% 70%;
+    --gradient-end: 250 70% 72%;
 
     --success: 142 76% 45%;
     --success-foreground: 0 0% 100%;

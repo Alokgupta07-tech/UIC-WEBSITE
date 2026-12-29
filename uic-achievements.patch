@@ -1,0 +1,677 @@
+From ed3a729ac5de1775c2d471d68b6029619fb6c417 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 09:57:56 +0000
+Subject: [PATCH 1/2] feat: add student achievements showcase
+
+---
+ README.md                                     |  6 ++
+ public/sitemap.xml                            |  1 +
+ src/App.tsx                                   |  2 +
+ .../achievements/FeaturedProjects.tsx         | 21 ++++++
+ src/components/achievements/ProjectCard.tsx   | 38 +++++++++++
+ src/components/admin/AchievementsPanel.tsx    | 68 +++++++++++++++++++
+ src/components/layout/Navbar.tsx              |  2 +-
+ src/pages/Achievements.tsx                    | 47 +++++++++++++
+ src/pages/Admin.tsx                           |  5 ++
+ src/pages/Index.tsx                           |  2 +
+ src/services/achievements.ts                  | 59 ++++++++++++++++
+ .../20261229000000_achievements.sql           | 25 +++++++
+ 12 files changed, 275 insertions(+), 1 deletion(-)
+ create mode 100644 src/components/achievements/FeaturedProjects.tsx
+ create mode 100644 src/components/achievements/ProjectCard.tsx
+ create mode 100644 src/components/admin/AchievementsPanel.tsx
+ create mode 100644 src/pages/Achievements.tsx
+ create mode 100644 src/services/achievements.ts
+ create mode 100644 supabase/migrations/20261229000000_achievements.sql
+
+diff --git a/README.md b/README.md
+index 91ae69a..e04e3ab 100644
+--- a/README.md
++++ b/README.md
+@@ -114,3 +114,9 @@ Contributions are welcome! Please follow these steps:
+ ## 📄 License
+ 
+ This project is licensed under the MIT License - see the LICENSE file for details.
++
++## Student achievements
++
++1. Apply `supabase/migrations/20261229000000_achievements.sql` (Supabase SQL editor or `supabase db push`).
++2. In Admin → Achievements, choose the event, fill from a contest submission or type the details, set the rank, then save the draft.
++3. Test the link and select **Publish**. Only published entries appear on `/achievements` and the homepage.
+diff --git a/public/sitemap.xml b/public/sitemap.xml
+index acc4e2c..beaddef 100644
+--- a/public/sitemap.xml
++++ b/public/sitemap.xml
+@@ -35,4 +35,5 @@
+     <changefreq>yearly</changefreq>
+     <priority>0.5</priority>
+   </url>
++  <url><loc>https://uic-website-seven.vercel.app/achievements</loc></url>
+ </urlset>
+diff --git a/src/App.tsx b/src/App.tsx
+index 2915222..fcdceea 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -14,6 +14,7 @@ const Events = lazy(() => import("./pages/Events"));
+ const EventDetail = lazy(() => import("./pages/EventDetail"));
+ const Team = lazy(() => import("./pages/Team"));
+ const CertifiedStudents = lazy(() => import("./pages/CertifiedStudents"));
++const Achievements = lazy(() => import("./pages/Achievements"));
+ const Resources = lazy(() => import("./pages/Resources"));
+ const About = lazy(() => import("./pages/About"));
+ const Contact = lazy(() => import("./pages/Contact"));
+@@ -58,6 +59,7 @@ const App = () => (
+               <Route path="/team" element={<Team />} />
+               <Route path="/gallery" element={<Gallery />} />
+               <Route path="/certified-students" element={<CertifiedStudents />} />
++              <Route path="/achievements" element={<Achievements />} />
+               <Route path="/resources" element={<Resources />} />
+               <Route path="/about" element={<About />} />
+               <Route path="/contact" element={<Contact />} />
+diff --git a/src/components/achievements/FeaturedProjects.tsx b/src/components/achievements/FeaturedProjects.tsx
+new file mode 100644
+index 0000000..2448f1d
+--- /dev/null
++++ b/src/components/achievements/FeaturedProjects.tsx
+@@ -0,0 +1,21 @@
++import { useQuery } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
++import { Button } from "@/components/ui/button";
++import { listAchievements } from "@/services/achievements";
++import { ProjectCard } from "./ProjectCard";
++
++export function FeaturedProjects() {
++  const { data = [] } = useQuery({ queryKey: ["achievements"], queryFn: () => listAchievements() });
++  const featured = [...data].sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9)).slice(0, 3);
++  if (!featured.length) return null;
++  return (
++    <section className="container mx-auto px-4 py-16">
++      <h2 className="text-3xl font-bold">Built by UIC students</h2>
++      <p className="mb-8 mt-2 text-muted-foreground">Explore projects created by our student community.</p>
++      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
++        {featured.map((a) => <ProjectCard key={a.id} item={a} />)}
++      </div>
++      <Button asChild variant="outline" className="mt-8"><Link to="/achievements">Explore all achievements</Link></Button>
++    </section>
++  );
++}
+diff --git a/src/components/achievements/ProjectCard.tsx b/src/components/achievements/ProjectCard.tsx
+new file mode 100644
+index 0000000..d02b6e8
+--- /dev/null
++++ b/src/components/achievements/ProjectCard.tsx
+@@ -0,0 +1,38 @@
++import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
++import { Button } from "@/components/ui/button";
++import type { Achievement } from "@/services/achievements";
++
++const ring = ["border-t-amber-500", "border-t-slate-400", "border-t-orange-700"];
++const safe = (u: string | null) => (u && /^https?:\/\//i.test(u) ? u : null);
++
++export function ProjectCard({ item }: { item: Achievement }) {
++  const initials = item.student_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
++  const live = safe(item.live_url);
++  const repo = safe(item.repo_url);
++  return (
++    <article className={`flex flex-col overflow-hidden rounded-lg border border-t-4 bg-card transition-shadow hover:shadow-lg ${(item.rank && ring[item.rank - 1]) || "border-t-primary"}`}>
++      {safe(item.thumbnail_url) && (
++        <img src={item.thumbnail_url!} alt={`Screenshot of ${item.project_name}`} loading="lazy" className="aspect-video w-full object-cover" />
++      )}
++      <div className="flex flex-1 flex-col gap-3 p-5">
++        <div className="flex items-center gap-3">
++          <Avatar className="h-12 w-12">
++            <AvatarImage src={item.avatar_url ?? undefined} alt={item.student_name} className="object-cover" />
++            <AvatarFallback>{initials}</AvatarFallback>
++          </Avatar>
++          <div className="min-w-0 flex-1">
++            <p className="truncate font-semibold">{item.student_name}</p>
++            <p className="truncate text-sm text-muted-foreground">{item.events?.title}</p>
++          </div>
++          {item.rank && <span className="text-2xl font-bold" aria-label={`Rank ${item.rank}`}>#{item.rank}</span>}
++        </div>
++        <h3 className="text-xl font-bold">{item.project_name}</h3>
++        <p className="line-clamp-4 text-sm text-muted-foreground">{item.description}</p>
++        <div className="mt-auto flex flex-wrap gap-2 pt-2">
++          {live && <Button asChild><a href={live} target="_blank" rel="noopener noreferrer">Open project</a></Button>}
++          {repo && <Button asChild variant="outline"><a href={repo} target="_blank" rel="noopener noreferrer">View source code</a></Button>}
++        </div>
++      </div>
++    </article>
++  );
++}
+diff --git a/src/components/admin/AchievementsPanel.tsx b/src/components/admin/AchievementsPanel.tsx
+new file mode 100644
+index 0000000..db32b99
+--- /dev/null
++++ b/src/components/admin/AchievementsPanel.tsx
+@@ -0,0 +1,68 @@
++import { useState } from "react";
++import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
++import { toast } from "sonner";
++import { Button } from "@/components/ui/button";
++import { Input } from "@/components/ui/input";
++import { deleteAchievement, listAchievements, listEventOptions, listSubmissions, saveAchievement, type AchievementInput } from "@/services/achievements";
++
++const blank: AchievementInput = { event_id: "", rank: null, student_name: "", avatar_url: null, project_name: "", description: "", thumbnail_url: null, live_url: null, repo_url: null, published: false };
++const fields = [["student_name", "Student name"], ["avatar_url", "Photo URL"], ["project_name", "Project name"], ["description", "Short description"], ["thumbnail_url", "Thumbnail URL"], ["live_url", "Live game or project URL"], ["repo_url", "GitHub URL"]] as const;
++const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
++
++export function AchievementsPanel() {
++  const qc = useQueryClient();
++  const [form, setForm] = useState(blank);
++  const [id, setId] = useState<string>();
++  const events = useQuery({ queryKey: ["event-options"], queryFn: listEventOptions });
++  const list = useQuery({ queryKey: ["achievements-admin"], queryFn: () => listAchievements(false) });
++  const subs = useQuery({ queryKey: ["achievement-subs", form.event_id], queryFn: () => listSubmissions(form.event_id), enabled: !!form.event_id });
++  const reset = () => { setForm(blank); setId(undefined); };
++  const run = useMutation({
++    mutationFn: (job: () => Promise<void>) => job(),
++    onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["achievements-admin"] }); qc.invalidateQueries({ queryKey: ["achievements"] }); },
++    onError: (e: { message: string }) => toast.error(e.message),
++  });
++
++  return (
++    <div className="space-y-6">
++      <form className="grid gap-3 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run.mutate(async () => { await saveAchievement(form, id); reset(); }); }}>
++        <select aria-label="Event" required className={select} value={form.event_id} onChange={(e) => setForm({ ...form, event_id: e.target.value })}>
++          <option value="">Choose an event</option>
++          {events.data?.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
++        </select>
++        <select aria-label="Fill from a contest submission" className={select} value="" onChange={(e) => {
++          const s = subs.data?.find((x) => x.id === e.target.value);
++          if (s) setForm({ ...form, student_name: s.profiles?.full_name ?? "", avatar_url: s.profiles?.avatar_url ?? null, project_name: s.project_name, description: s.project_description, live_url: s.live_url, repo_url: s.repo_url });
++        }}>
++          <option value="">Fill from a contest submission ({subs.data?.length ?? 0})</option>
++          {subs.data?.map((s) => <option key={s.id} value={s.id}>{s.profiles?.full_name} – {s.project_name}</option>)}
++        </select>
++        {fields.map(([key, label]) => (
++          <Input key={key} aria-label={label} placeholder={label} required={key === "student_name" || key === "project_name"}
++            type={key.endsWith("url") ? "url" : "text"} value={form[key] ?? ""}
++            onChange={(e) => setForm({ ...form, [key]: e.target.value || (key.endsWith("url") ? null : "") })} />
++        ))}
++        <select aria-label="Rank" className={select} value={form.rank ?? ""} onChange={(e) => setForm({ ...form, rank: Number(e.target.value) || null })}>
++          <option value="">No rank (project showcase only)</option>
++          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Rank {n}</option>)}
++        </select>
++        <div className="flex gap-2 md:col-span-2">
++          <Button type="submit" disabled={run.isPending}>{id ? "Save changes" : "Save draft"}</Button>
++          {id && <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>}
++        </div>
++      </form>
++      {list.isError && <p role="alert">Could not load entries. Apply the achievements migration first.</p>}
++      <ul className="divide-y rounded-lg border">
++        {list.data?.map((a) => (
++          <li key={a.id} className="flex flex-wrap items-center gap-2 p-3">
++            <span className="flex-1">{a.rank ? `#${a.rank} ` : ""}{a.student_name}: {a.project_name} ({a.events?.title}, {a.published ? "published" : "draft"})</span>
++            {a.live_url && <a className="text-sm underline" href={a.live_url} target="_blank" rel="noopener noreferrer">Test link</a>}
++            <Button size="sm" variant="outline" onClick={() => { const { id: rowId, events: _e, ...rest } = a; setId(rowId); setForm(rest); }}>Edit</Button>
++            <Button size="sm" onClick={() => window.confirm(a.published ? "Unpublish this entry?" : "Publish this entry to the public site?") && run.mutate(() => saveAchievement({ published: !a.published }, a.id))}>{a.published ? "Unpublish" : "Publish"}</Button>
++            <Button size="sm" variant="destructive" onClick={() => window.confirm("Delete this entry permanently?") && run.mutate(() => deleteAchievement(a.id))}>Delete</Button>
++          </li>
++        ))}
++      </ul>
++    </div>
++  );
++}
+diff --git a/src/components/layout/Navbar.tsx b/src/components/layout/Navbar.tsx
+index 12c16b0..b7d4c69 100644
+--- a/src/components/layout/Navbar.tsx
++++ b/src/components/layout/Navbar.tsx
+@@ -11,7 +11,7 @@ const navLinks = [
+   { name: "Events",  href: "/events" },
+   { name: "Team",    href: "/team" },
+   { name: "Gallery", href: "/gallery" },
+-  { name: "Certified Students", href: "/certified-students" },
++  { name: "Achievements", href: "/achievements" },
+   { name: "Resources", href: "/resources" },
+   { name: "About",   href: "/about" },
+   { name: "Contact", href: "/contact" },
+diff --git a/src/pages/Achievements.tsx b/src/pages/Achievements.tsx
+new file mode 100644
+index 0000000..1dd63de
+--- /dev/null
++++ b/src/pages/Achievements.tsx
+@@ -0,0 +1,47 @@
++import { useState } from "react";
++import { useQuery } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
++import { Helmet } from "react-helmet-async";
++import { Layout } from "@/components/layout/Layout";
++import { Button } from "@/components/ui/button";
++import { ProjectCard } from "@/components/achievements/ProjectCard";
++import { listAchievements } from "@/services/achievements";
++
++const Achievements = () => {
++  const [event, setEvent] = useState("");
++  const { data = [], isLoading, isError } = useQuery({ queryKey: ["achievements"], queryFn: () => listAchievements() });
++  const events = [...new Map(data.map((a) => [a.event_id, a.events?.title ?? "Event"]))];
++  const shown = events.filter(([id]) => !event || id === event);
++  return (
++    <Layout>
++      <Helmet>
++        <title>Student achievements | Unstop Igniters Club</title>
++        <meta name="description" content="Projects and games built by students in Unstop Igniters Club events at SRM University-AP." />
++      </Helmet>
++      <div className="container mx-auto px-4 py-12">
++        <h1 className="text-4xl font-bold md:text-5xl">See what our students built</h1>
++        <p className="mt-3 max-w-xl text-muted-foreground">Open their games and projects, and meet the people who made them.</p>
++        <Link to="/certified-students" className="mt-2 inline-block text-primary underline">Browse certified students</Link>
++        {events.length > 1 && (
++          <div className="mt-8 flex flex-wrap gap-2">
++            {[["", "All events"], ...events].map(([id, title]) => (
++              <Button key={id} size="sm" variant={event === id ? "default" : "outline"} aria-pressed={event === id} onClick={() => setEvent(id)}>{title}</Button>
++            ))}
++          </div>
++        )}
++        {isLoading && <p className="mt-10" role="status">Loading achievements…</p>}
++        {isError && <p className="mt-10" role="alert">Achievements could not be loaded. Please refresh the page.</p>}
++        {!isLoading && !isError && !data.length && <p className="mt-10 rounded-lg border border-dashed p-8 text-center">Results have not been published yet. Check back soon.</p>}
++        {shown.map(([id, title]) => (
++          <section key={id} className="mt-12">
++            <h2 className="mb-6 text-2xl font-bold">{title}</h2>
++            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
++              {data.filter((a) => a.event_id === id).map((a) => <ProjectCard key={a.id} item={a} />)}
++            </div>
++          </section>
++        ))}
++      </div>
++    </Layout>
++  );
++};
++export default Achievements;
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 97bb269..1571b37 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -21,6 +21,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+ import { Trash2, Plus, Settings, Image, CalendarPlus, Users, Pencil, Shield, Eye, EyeOff, Crown, UploadCloud, Play, X, Folder, Ticket, Download, Printer, Award, Trophy } from "lucide-react";
+ import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
+ import { CertifiedStudentsPanel } from "@/components/admin/CertifiedStudentsPanel";
++import { AchievementsPanel } from "@/components/admin/AchievementsPanel";
+ import { AttendancePanel } from "@/components/admin/AttendancePanel";
+ import { ContestAdmin } from "@/components/admin/ContestAdmin";
+ import { getSettings, updateSettings } from "@/services/settings";
+@@ -598,10 +599,14 @@ const Admin = () => {
+             <TabsTrigger value="attendance"><Ticket className="mr-2 h-4 w-4" />Attendance</TabsTrigger>
+             <TabsTrigger value="certificates"><Award className="mr-2 h-4 w-4" />Certificates</TabsTrigger>
+             <TabsTrigger value="certified-students"><Award className="mr-2 h-4 w-4" />Certified Students</TabsTrigger>
++            <TabsTrigger value="achievements"><Trophy className="mr-2 h-4 w-4" />Achievements</TabsTrigger>
+             <TabsTrigger value="contest"><Trophy className="mr-2 h-4 w-4" />Contest</TabsTrigger>
+           </TabsList>
+ 
+           {/* Certified Students */}
++          <TabsContent value="achievements">
++            <AchievementsPanel />
++          </TabsContent>
+           <TabsContent value="certified-students">
+             <CertifiedStudentsPanel />
+           </TabsContent>
+diff --git a/src/pages/Index.tsx b/src/pages/Index.tsx
+index 4a5d592..bf4a8da 100644
+--- a/src/pages/Index.tsx
++++ b/src/pages/Index.tsx
+@@ -3,6 +3,7 @@ import { FeaturesSection } from "@/components/home/FeaturesSection";
+ import { UpcomingEventsSection } from "@/components/home/UpcomingEventsSection";
+ import { TeamPreviewSection } from "@/components/home/TeamPreviewSection";
+ import { CTASection } from "@/components/home/CTASection";
++import { FeaturedProjects } from "@/components/achievements/FeaturedProjects";
+ import { Layout } from "@/components/layout/Layout";
+ import { Seo } from "@/components/seo/Seo";
+ import { useOrganizationJsonLd } from "@/components/seo/JsonLd";
+@@ -21,6 +22,7 @@ const Index = () => {
+       <Seo {...seoForPath("/")} jsonLd={orgJsonLd} />
+       <HeroSection />
+       <FeaturesSection />
++      <FeaturedProjects />
+       <UpcomingEventsSection />
+       <TeamPreviewSection />
+       <CTASection />
+diff --git a/src/services/achievements.ts b/src/services/achievements.ts
+new file mode 100644
+index 0000000..4af4252
+--- /dev/null
++++ b/src/services/achievements.ts
+@@ -0,0 +1,59 @@
++import type { SupabaseClient } from "@supabase/supabase-js";
++import { supabase } from "@/integrations/supabase/client";
++
++const db = supabase as unknown as SupabaseClient;
++
++export interface AchievementInput {
++  event_id: string;
++  rank: number | null;
++  student_name: string;
++  avatar_url: string | null;
++  project_name: string;
++  description: string;
++  thumbnail_url: string | null;
++  live_url: string | null;
++  repo_url: string | null;
++  published: boolean;
++}
++export interface Achievement extends AchievementInput {
++  id: string;
++  events: { title: string } | null;
++}
++
++export async function listAchievements(publishedOnly = true): Promise<Achievement[]> {
++  let q = db.from("achievements").select("*, events(title)").order("event_id").order("rank", { nullsFirst: false });
++  if (publishedOnly) q = q.eq("published", true);
++  const { data, error } = await q;
++  if (error) throw error;
++  return data as Achievement[];
++}
++
++export async function saveAchievement(input: Partial<AchievementInput>, id?: string) {
++  const t = db.from("achievements");
++  const { error } = await (id ? t.update(input).eq("id", id) : t.insert(input)).select("id").single();
++  if (error) throw error;
++}
++
++export async function deleteAchievement(id: string) {
++  const { error } = await db.from("achievements").delete().eq("id", id);
++  if (error) throw error;
++}
++
++export async function listEventOptions() {
++  const { data, error } = await db.from("events").select("id, title").order("title");
++  if (error) throw error;
++  return data as { id: string; title: string }[];
++}
++
++export async function listSubmissions(eventId: string) {
++  const { data, error } = await db
++    .from("contest_submissions")
++    .select("id, project_name, project_description, live_url, repo_url, profiles(full_name, avatar_url)")
++    .eq("event_id", eventId)
++    .eq("status", "approved");
++  if (error) throw error;
++  return data as unknown as {
++    id: string; project_name: string; project_description: string; live_url: string; repo_url: string | null;
++    profiles: { full_name: string | null; avatar_url: string | null } | null;
++  }[];
++}
+diff --git a/supabase/migrations/20261229000000_achievements.sql b/supabase/migrations/20261229000000_achievements.sql
+new file mode 100644
+index 0000000..6251976
+--- /dev/null
++++ b/supabase/migrations/20261229000000_achievements.sql
+@@ -0,0 +1,25 @@
++-- Additive: admin-curated student achievements. Names/avatars are copied here
++-- so the public never needs access to profiles, emails or user ids.
++create table if not exists public.achievements (
++  id uuid primary key default gen_random_uuid(),
++  event_id uuid not null references public.events(id) on delete restrict,
++  rank int check (rank between 1 and 5),
++  student_name text not null check (char_length(trim(student_name)) > 0),
++  avatar_url text check (avatar_url ~* '^https?://'),
++  project_name text not null check (char_length(trim(project_name)) > 0),
++  description text not null default '',
++  thumbnail_url text check (thumbnail_url ~* '^https?://'),
++  live_url text check (live_url ~* '^https?://'),
++  repo_url text check (repo_url ~* '^https?://'),
++  published boolean not null default false,
++  created_at timestamptz not null default now()
++);
++create unique index if not exists achievements_event_rank
++  on public.achievements (event_id, rank) where published;
++alter table public.achievements enable row level security;
++create policy achievements_read on public.achievements
++  for select using (published or public.is_admin());
++create policy achievements_admin on public.achievements
++  for all using (public.is_admin()) with check (public.is_admin());
++grant select on public.achievements to anon, authenticated;
++grant insert, update, delete on public.achievements to authenticated;
+-- 
+2.43.0
+
+
+From bbe5a723a84a19efa2ef86a5ca0498027022ac9b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:01:28 +0000
+Subject: [PATCH 2/2] feat: refine palette and redesign homepage hero
+
+---
+ src/components/home/HeroSection.tsx | 113 ++++------------------------
+ src/index.css                       |  52 ++++++-------
+ 2 files changed, 41 insertions(+), 124 deletions(-)
+
+diff --git a/src/components/home/HeroSection.tsx b/src/components/home/HeroSection.tsx
+index 7c72e9d..b70a23c 100644
+--- a/src/components/home/HeroSection.tsx
++++ b/src/components/home/HeroSection.tsx
+@@ -1,109 +1,26 @@
+ import { Link } from "react-router-dom";
+-import { ArrowRight, Sparkles, Users, Calendar, Trophy } from "lucide-react";
+ import { Button } from "@/components/ui/button";
+ import { useSettings } from "@/contexts/SettingsContext";
+-import { AnimatedBackground } from "@/components/shared/AnimatedBackground";
+-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+-import { cn } from "@/lib/utils";
+ 
+ export function HeroSection() {
+   const { settings } = useSettings();
+-  const prefersReducedMotion = usePrefersReducedMotion();
+-
+-  const stats = [
+-    {
+-      icon: Users,
+-      label: "Community Members",
+-      value: `${settings?.communityMemberCount ?? 1200}+`,
+-    },
+-    { icon: Calendar, label: "Events Hosted", value: "25+" },
+-    { icon: Trophy, label: "Competitions Won", value: "15+" },
+-  ];
+-
+-  /** Staggered entrance for the hero content. Disabled under reduced motion, so
+-   *  the class is only applied when animation is actually wanted. */
+-  const entrance = (delayMs: number) =>
+-    prefersReducedMotion
+-      ? undefined
+-      : { animation: `fade-in 0.6s ease-out ${delayMs}ms both` };
+-
++  const members = settings?.communityMemberCount;
+   return (
+-    <section className="relative overflow-hidden bg-hero-pattern">
+-      {/* Slow-drifting gradient blobs plus a cursor-reactive glow. */}
+-      <AnimatedBackground interactive />
+-
+-      <div className="container relative mx-auto px-4 py-20 md:py-32">
+-        <div className="mx-auto max-w-4xl text-center">
+-          {/* Badge */}
+-          <div
+-            className="mb-6 inline-flex items-center gap-2 rounded-full border bg-background/80 px-4 py-2 text-sm backdrop-blur-sm"
+-            style={entrance(0)}
+-          >
+-            <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+-            <span className="text-muted-foreground">Official Unstop Campus Chapter</span>
+-          </div>
+-
+-          {/* Headline */}
+-          <h1
+-            className="mb-6 text-4xl font-bold tracking-tight md:text-6xl lg:text-7xl"
+-            style={entrance(80)}
+-          >
+-            Ignite Your{" "}
+-            <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+-              Potential
+-            </span>
+-          </h1>
+-
+-          {/* Subheadline */}
+-          <p
+-            className="mx-auto mb-8 max-w-2xl text-lg text-muted-foreground md:text-xl"
+-            style={entrance(160)}
+-          >
+-            Join the Unstop Igniters Club and unlock a world of competitions, workshops,
+-            and networking opportunities. Transform your ideas into achievements.
++    <section className="border-b">
++      <div className="container mx-auto px-4 py-16 md:py-28">
++        <h1 className="max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl lg:text-8xl">
++          Where ideas ignite, innovators rise.
++        </h1>
++        <div className="mt-10 grid gap-8 border-t-4 border-primary pt-8 md:grid-cols-2">
++          <p className="max-w-xl text-lg text-muted-foreground">
++            Unstop Igniters Club is a student community at SRM University-AP. We bring developers and innovators together through hackathons, workshops, competitions and collaborative learning.
+           </p>
+-
+-          {/* CTA Buttons */}
+-          <div
+-            className="mb-12 flex flex-col items-center justify-center gap-4 sm:flex-row"
+-            style={entrance(240)}
+-          >
+-            <Link to="/auth">
+-              <Button
+-                size="lg"
+-                className="group gap-2 bg-gradient-to-r from-primary to-secondary transition-opacity hover:opacity-90"
+-              >
+-                Join the Club
+-                <ArrowRight
+-                  className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+-                  aria-hidden
+-                />
+-              </Button>
+-            </Link>
+-            <Link to="/events">
+-              <Button size="lg" variant="outline" className="gap-2">
+-                Explore Events
+-              </Button>
+-            </Link>
+-          </div>
+-
+-          {/* Stats */}
+-          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-4">
+-            {stats.map((stat, index) => (
+-              <div
+-                key={stat.label}
+-                className={cn(
+-                  "rounded-xl border bg-card/50 p-4 backdrop-blur-sm",
+-                  "transition-[transform,box-shadow,border-color] duration-200 ease-out",
+-                  "motion-safe:hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+-                )}
+-                style={entrance(320 + index * 80)}
+-              >
+-                <stat.icon className="mx-auto mb-2 h-6 w-6 text-primary" aria-hidden />
+-                <div className="text-2xl font-bold md:text-3xl">{stat.value}</div>
+-                <div className="text-xs text-muted-foreground md:text-sm">{stat.label}</div>
+-              </div>
+-            ))}
++          <div className="md:text-right">
++            <div className="flex flex-col gap-3 sm:flex-row md:justify-end">
++              <Button asChild size="lg"><Link to="/events">Explore events</Link></Button>
++              <Button asChild size="lg" variant="outline"><Link to="/achievements">Discover achievements</Link></Button>
++            </div>
++            {!!members && <p className="mt-4 text-sm text-muted-foreground">{members}+ community members</p>}
+           </div>
+         </div>
+       </div>
+diff --git a/src/index.css b/src/index.css
+index 3238f54..9daece3 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -10,42 +10,42 @@
+ @layer base {
+   :root {
+     /* Unstop-inspired purple/blue palette */
+-    --background: 0 0% 100%;
+-    --foreground: 240 10% 10%;
++    --background: 40 23% 98%;
++    --foreground: 255 22% 12%;
+ 
+     --card: 0 0% 100%;
+-    --card-foreground: 240 10% 10%;
++    --card-foreground: 255 22% 12%;
+ 
+     --popover: 0 0% 100%;
+     --popover-foreground: 240 10% 10%;
+ 
+     /* Primary: Unstop Purple */
+-    --primary: 262 83% 58%;
++    --primary: 265 62% 46%;
+     --primary-foreground: 0 0% 100%;
+ 
+     /* Secondary: Unstop Blue */
+-    --secondary: 220 90% 56%;
++    --secondary: 250 55% 44%;
+     --secondary-foreground: 0 0% 100%;
+ 
+-    --muted: 240 5% 96%;
+-    --muted-foreground: 240 5% 45%;
++    --muted: 40 14% 94%;
++    --muted-foreground: 255 8% 40%;
+ 
+     /* Accent: Gradient mix */
+-    --accent: 270 70% 95%;
+-    --accent-foreground: 262 83% 40%;
++    --accent: 265 40% 94%;
++    --accent-foreground: 265 62% 36%;
+ 
+     --destructive: 0 84% 60%;
+     --destructive-foreground: 0 0% 100%;
+ 
+-    --border: 240 6% 90%;
+-    --input: 240 6% 90%;
+-    --ring: 262 83% 58%;
++    --border: 40 12% 88%;
++    --input: 40 12% 88%;
++    --ring: 265 62% 46%;
+ 
+     --radius: 0.75rem;
+ 
+     /* Custom Unstop gradient colors */
+-    --gradient-start: 262 83% 58%;
+-    --gradient-end: 220 90% 56%;
++    --gradient-start: 265 62% 46%;
++    --gradient-end: 250 55% 44%;
+     
+     /* Success/Warning colors */
+     --success: 142 76% 36%;
+@@ -64,20 +64,20 @@
+   }
+ 
+   .dark {
+-    --background: 240 10% 6%;
++    --background: 255 16% 9%;
+     --foreground: 0 0% 95%;
+ 
+-    --card: 240 10% 10%;
++    --card: 255 15% 12%;
+     --card-foreground: 0 0% 95%;
+ 
+-    --popover: 240 10% 10%;
++    --popover: 255 15% 12%;
+     --popover-foreground: 0 0% 95%;
+ 
+-    --primary: 262 83% 65%;
+-    --primary-foreground: 0 0% 100%;
++    --primary: 265 75% 70%;
++    --primary-foreground: 255 22% 10%;
+ 
+-    --secondary: 220 90% 60%;
+-    --secondary-foreground: 0 0% 100%;
++    --secondary: 250 70% 72%;
++    --secondary-foreground: 255 22% 10%;
+ 
+     --muted: 240 5% 18%;
+     --muted-foreground: 240 5% 65%;
+@@ -88,12 +88,12 @@
+     --destructive: 0 62% 50%;
+     --destructive-foreground: 0 0% 100%;
+ 
+-    --border: 240 5% 20%;
+-    --input: 240 5% 20%;
+-    --ring: 262 83% 65%;
++    --border: 255 10% 22%;
++    --input: 255 10% 22%;
++    --ring: 265 75% 70%;
+ 
+-    --gradient-start: 262 83% 65%;
+-    --gradient-end: 220 90% 60%;
++    --gradient-start: 265 75% 70%;
++    --gradient-end: 250 70% 72%;
+ 
+     --success: 142 76% 45%;
+     --success-foreground: 0 0% 100%;
+-- 
+2.43.0
+
