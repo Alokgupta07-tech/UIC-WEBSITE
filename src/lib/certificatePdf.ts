@@ -1,4 +1,4 @@
-import {winnerPlace} from "@/lib/certificateRoles";
+import { winnerPlace } from "@/lib/certificateRoles";
 /**
  * Client-Side PDF Generation for UIC SRM AP Certificates
  *
@@ -16,10 +16,16 @@ import {winnerPlace} from "@/lib/certificateRoles";
 
 import { jsPDF } from "jspdf";
 import { buildVerificationUrl } from "@/lib/certificateUrls";
-import { DEFAULT_CERTIFICATE_SIGNATORIES, loadCertificateSignatureDataUrl } from "@/lib/certificateSignatories";
+import {
+  DEFAULT_CERTIFICATE_SIGNATORIES,
+  loadCertificateSignatureDataUrl,
+} from "@/lib/certificateSignatories";
 import type { CertificateThemeKey } from "@/components/certificates/PrintableCertificate";
 import type { CertificateCategory } from "@/types";
-import { getCertificateCategoryLabel, getCertificateFamily } from "@/lib/certificateCategories";
+import {
+  getCertificateCategoryLabel,
+  getCertificateFamily,
+} from "@/lib/certificateCategories";
 import { formatEventDate } from "@/lib/dates";
 
 export interface CertificatePdfData {
@@ -103,7 +109,9 @@ const CERTIFICATE_LOGO_FILES: Record<keyof CertificateLogoSet, string> = {
 };
 
 /** Read pixel dimensions straight from the PNG IHDR header (no DOM needed). */
-function readPngSize(bytes: Uint8Array): { width: number; height: number } | null {
+function readPngSize(
+  bytes: Uint8Array,
+): { width: number; height: number } | null {
   if (bytes.length < 24) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint32(16);
@@ -114,15 +122,20 @@ function readPngSize(bytes: Uint8Array): { width: number; height: number } | nul
 function bytesToDataUrl(bytes: Uint8Array): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : resolve(""));
+    reader.onload = () =>
+      typeof reader.result === "string" ? resolve(reader.result) : resolve("");
     reader.onerror = () => resolve("");
     reader.readAsDataURL(new Blob([bytes], { type: "image/png" }));
   });
 }
 
-async function loadCertificateLogoAsset(filename: string): Promise<CertificateLogoAsset | null> {
+async function loadCertificateLogoAsset(
+  filename: string,
+): Promise<CertificateLogoAsset | null> {
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}assets/certificates/logos/${filename}`);
+    const response = await fetch(
+      `${import.meta.env.BASE_URL}assets/certificates/logos/${filename}`,
+    );
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     const size = readPngSize(bytes);
@@ -161,8 +174,15 @@ interface LogoHeaderLayout {
  * Aspect ratios are preserved from the source PNG; every logo shares the
  * same maximum height and a common vertical center axis.
  */
-function drawCertificateLogoHeader(doc: jsPDF, logos: CertificateLogoSet, layout: LogoHeaderLayout): void {
-  const drawLogo = (asset: CertificateLogoAsset | null, mode: "left" | "center" | "right") => {
+function drawCertificateLogoHeader(
+  doc: jsPDF,
+  logos: CertificateLogoSet,
+  layout: LogoHeaderLayout,
+): void {
+  const drawLogo = (
+    asset: CertificateLogoAsset | null,
+    mode: "left" | "center" | "right",
+  ) => {
     if (!asset) return;
     const height = layout.maxHeight;
     const width = (asset.widthPx / asset.heightPx) * height;
@@ -186,7 +206,11 @@ function drawCertificateLogoHeader(doc: jsPDF, logos: CertificateLogoSet, layout
 // ============================================================================
 // SHARED TYPOGRAPHY HELPERS
 // ============================================================================
-function textWidthWithCharSpace(doc: jsPDF, text: string, charSpace: number): number {
+function textWidthWithCharSpace(
+  doc: jsPDF,
+  text: string,
+  charSpace: number,
+): number {
   return doc.getTextWidth(text) + Math.max(0, text.length - 1) * charSpace;
 }
 
@@ -195,7 +219,7 @@ function drawCenteredSpacedText(
   text: string,
   centerX: number,
   baselineY: number,
-  charSpace = 0
+  charSpace = 0,
 ): void {
   const width = textWidthWithCharSpace(doc, text, charSpace);
   doc.text(text, centerX - width / 2, baselineY, { align: "left", charSpace });
@@ -212,6 +236,7 @@ interface TitleBlockOptions {
   mainColor: Rgb;
   qualifierColor: Rgb;
   ruleColor: Rgb;
+  winnerTitle?: boolean;
   mainCharSpace?: number;
   qualifierCharSpace?: number;
 }
@@ -225,24 +250,50 @@ function drawCertificateTitle(doc: jsPDF, o: TitleBlockOptions): void {
   const mainCharSpace = o.mainCharSpace ?? 1;
   const qualifierCharSpace = o.qualifierCharSpace ?? 2.6;
 
-  doc.setFont("times", "bold");
+  doc.setFont(o.winnerTitle ? "UICSans" : "times", "bold");
   doc.setFontSize(o.mainSize);
   ink(doc, o.mainColor);
-  drawCenteredSpacedText(doc, "CERTIFICATE", o.centerX, o.mainBaseline, mainCharSpace);
+  drawCenteredSpacedText(
+    doc,
+    "CERTIFICATE",
+    o.centerX,
+    o.mainBaseline,
+    mainCharSpace,
+  );
 
   doc.setFont("UICSans", "bold");
   doc.setFontSize(o.qualifierSize);
   ink(doc, o.qualifierColor);
-  drawCenteredSpacedText(doc, o.qualifier, o.centerX, o.qualifierBaseline, qualifierCharSpace);
+  drawCenteredSpacedText(
+    doc,
+    o.qualifier,
+    o.centerX,
+    o.qualifierBaseline,
+    qualifierCharSpace,
+  );
 
   // Thin gold rules flanking the qualifier, with a small diamond terminal.
-  const qualifierWidth = textWidthWithCharSpace(doc, o.qualifier, qualifierCharSpace);
+  const qualifierWidth = textWidthWithCharSpace(
+    doc,
+    o.qualifier,
+    qualifierCharSpace,
+  );
   const gap = 5;
   const ruleLength = 18;
   stroke(doc, o.ruleColor);
   doc.setLineWidth(0.35);
-  doc.line(o.centerX - qualifierWidth / 2 - gap - ruleLength, o.ruleY, o.centerX - qualifierWidth / 2 - gap, o.ruleY);
-  doc.line(o.centerX + qualifierWidth / 2 + gap, o.ruleY, o.centerX + qualifierWidth / 2 + gap + ruleLength, o.ruleY);
+  doc.line(
+    o.centerX - qualifierWidth / 2 - gap - ruleLength,
+    o.ruleY,
+    o.centerX - qualifierWidth / 2 - gap,
+    o.ruleY,
+  );
+  doc.line(
+    o.centerX + qualifierWidth / 2 + gap,
+    o.ruleY,
+    o.centerX + qualifierWidth / 2 + gap + ruleLength,
+    o.ruleY,
+  );
   fill(doc, o.ruleColor);
   doc.circle(o.centerX - qualifierWidth / 2 - gap + 1.2, o.ruleY, 0.65, "F");
   doc.circle(o.centerX + qualifierWidth / 2 + gap - 1.2, o.ruleY, 0.65, "F");
@@ -251,11 +302,14 @@ function drawCertificateTitle(doc: jsPDF, o: TitleBlockOptions): void {
 /** Derive the uppercase qualifier ("OF …") from custom titles when provided. */
 function resolveTitleQualifier(
   data: CertificatePdfData,
-  fallback: string
+  fallback: string,
 ): string {
   const custom = data.customTitle?.trim();
   if (!custom) return fallback;
-  const cleaned = custom.toUpperCase().replace(/^CERTIFICATE\s+/, "").trim();
+  const cleaned = custom
+    .toUpperCase()
+    .replace(/^CERTIFICATE\s+/, "")
+    .trim();
   if (!cleaned) return fallback;
   return cleaned.startsWith("OF ") ? cleaned : cleaned;
 }
@@ -278,7 +332,7 @@ async function generateQrDataUrl(text: string): Promise<string> {
     const qrcodeModule = await import("qrcode-generator");
     const qrFactory = (qrcodeModule.default ?? qrcodeModule) as unknown as (
       typeNumber: TypeNumber,
-      errorCorrectionLevel: ErrorCorrectionLevel
+      errorCorrectionLevel: ErrorCorrectionLevel,
     ) => QRCode;
     const qr = qrFactory(0, "M");
     qr.addData(text);
@@ -299,8 +353,11 @@ async function registerCertificateFonts(doc: jsPDF): Promise<void> {
   ] as const;
 
   for (const [filename, style, family] of fontFiles) {
-    const response = await fetch(`${import.meta.env.BASE_URL}assets/certificates/fonts/${filename}`);
-    if (!response.ok) throw new Error(`Certificate font ${filename} could not be loaded.`);
+    const response = await fetch(
+      `${import.meta.env.BASE_URL}assets/certificates/fonts/${filename}`,
+    );
+    if (!response.ok)
+      throw new Error(`Certificate font ${filename} could not be loaded.`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x4000) {
@@ -343,14 +400,21 @@ function drawSignatureImage(
   centerX: number,
   lineY: number,
   maxWidth: number,
-  maxHeight: number
+  maxHeight: number,
 ): void {
   if (!signatory.dataUrl) return;
   const aspect = signatory.aspect > 0 ? signatory.aspect : 4;
   const height = Math.min(maxHeight, maxWidth / aspect);
   const width = height * aspect;
   try {
-    doc.addImage(signatory.dataUrl, "PNG", centerX - width / 2, lineY - 2.5 - height, width, height);
+    doc.addImage(
+      signatory.dataUrl,
+      "PNG",
+      centerX - width / 2,
+      lineY - 2.5 - height,
+      width,
+      height,
+    );
   } catch {
     // Fallback
   }
@@ -359,104 +423,283 @@ function drawSignatureImage(
 // ============================================================================
 // TEMPLATE 1: PARTICIPANT CERTIFICATE (DESIGN 1)
 // ============================================================================
+const awardStyles: Record<
+  string,
+  { rank: number; dark: Rgb; metal: Rgb; light: Rgb; accent: Rgb }
+> = {
+  "winner-1st": {
+    rank: 1,
+    dark: [39, 30, 18],
+    metal: [205, 153, 48],
+    light: [255, 231, 149],
+    accent: [139, 90, 10],
+  },
+  "winner-2nd": {
+    rank: 2,
+    dark: [30, 47, 68],
+    metal: [153, 172, 195],
+    light: [232, 243, 255],
+    accent: [68, 91, 118],
+  },
+  "winner-3rd": {
+    rank: 3,
+    dark: [76, 33, 27],
+    metal: [192, 108, 62],
+    light: [255, 203, 148],
+    accent: [145, 65, 31],
+  },
+  "winner-4th": {
+    rank: 4,
+    dark: [14, 43, 106],
+    metal: [36, 126, 222],
+    light: [133, 230, 255],
+    accent: [21, 84, 174],
+  },
+  "winner-5th": {
+    rank: 5,
+    dark: [58, 25, 92],
+    metal: [153, 98, 208],
+    light: [241, 185, 255],
+    accent: [115, 51, 163],
+  },
+};
+type AwardStyle = (typeof awardStyles)[string];
+
+function drawAwardFrame(d: jsPDF, { rank, dark, metal, light }: AwardStyle) {
+  d.saveGraphicsState();
+  fill(
+    d,
+    rank === 1
+      ? [255, 253, 245]
+      : rank === 3
+        ? [255, 249, 244]
+        : [252, 253, 255],
+  );
+  d.rect(0, 0, 297, 210, "F");
+  stroke(d, metal);
+  d.setLineWidth(0.35);
+  d.rect(7, 7, 283, 196);
+  d.setLineWidth(0.15);
+  d.rect(9, 9, 279, 192);
+  for (const sx of [-1, 1]) {
+    const x = (n: number) => (sx === 1 ? n : 297 - n);
+    for (const sy of [-1, 1]) {
+      const y = (n: number) => (sy === 1 ? n : 210 - n);
+      const tri = (w: number, h: number, c: Rgb) => {
+        fill(d, c);
+        d.triangle(x(0), y(0), x(w), y(0), x(0), y(h), "F");
+      };
+      if (rank === 1) {
+        tri(45, 45, metal);
+        tri(40, 40, dark);
+        stroke(d, light);
+        for (let i = 0; i < 7; i++)
+          d.line(x(3), y(10 + i * 4), x(34 - i * 4), y(3));
+        for (let i = 0; i < 3; i++) {
+          d.setLineWidth(0.32);
+          d.line(x(12 + i * 2), y(12 + i * 2), x(35 - i * 4), y(12 + i * 2));
+          d.line(x(12 + i * 2), y(12 + i * 2), x(12 + i * 2), y(35 - i * 4));
+        }
+      } else if (rank === 2) {
+        tri(65, 31, metal);
+        tri(48, 25, light);
+        tri(32, 60, dark);
+        tri(24, 53, metal);
+        tri(20, 38, light);
+        stroke(d, dark);
+        for (let i = 0; i < 9; i++) d.line(x(i * 2), y(0), x(0), y(43 - i * 4));
+      } else if (rank === 3) {
+        tri(54, 54, metal);
+        tri(45, 45, dark);
+        stroke(d, light);
+        for (let i = 0; i < 19; i++)
+          d.line(x(0), y(0), x(41 - i * 2), y(5 + i * 2));
+        tri(22, 22, metal);
+        tri(17, 17, dark);
+      } else if (rank === 4) {
+        tri(61, 25, light);
+        tri(50, 23, metal);
+        tri(29, 83, dark);
+        fill(d, metal);
+        d.triangle(x(0), y(86), x(0), y(124), x(23), y(21), "F");
+        stroke(d, light);
+        for (let i = 0; i < 6; i++)
+          d.line(x(26 - i), y(0), x(0), y(75 - i * 5));
+      } else {
+        fill(d, dark);
+        d.moveTo(x(0), y(0));
+        d.lineTo(x(56), y(0));
+        d.curveTo(x(4), y(9), x(28), y(62), x(0), y(100));
+        d.fill();
+        stroke(d, metal);
+        for (let i = 0; i < 22; i++) {
+          d.moveTo(x(30 + i * 2), y(0));
+          d.curveTo(x(2), y(23), x(33 - i), y(54), x(0), y(76 + i * 2));
+          d.stroke();
+        }
+      }
+    }
+    if (rank !== 4) {
+      fill(d, dark);
+      d.rect(x(0), 0, sx * 5, 210, "F");
+      stroke(d, metal);
+      d.setLineWidth(0.45);
+      d.line(x(4), 0, x(4), 210);
+    }
+  }
+  d.restoreGraphicsState();
+}
+function drawRankSeal(d: jsPDF, a: AwardStyle, y: number) {
+  const x = 148.5;
+  for (const side of [-1, 1]) {
+    fill(d, a.dark);
+    d.triangle(x, y, x + side * 14, y + 22, x + side * 3, y + 20, "F");
+  }
+  for (let i = 0; i < 72; i++) {
+    const t = (i * Math.PI) / 36;
+    fill(d, i % 2 ? a.light : a.metal);
+    d.triangle(
+      x,
+      y,
+      x + 16 * Math.cos(t),
+      y + 16 * Math.sin(t),
+      x + 16 * Math.cos(t + 0.089),
+      y + 16 * Math.sin(t + 0.089),
+      "F",
+    );
+  }
+  fill(d, a.dark);
+  d.circle(x, y, 14, "F");
+  stroke(d, a.light);
+  d.setLineWidth(0.3);
+  d.circle(x, y, 12.8, "S");
+  ink(d, a.light);
+  d.setFont("times", "bold");
+  d.setFontSize(32);
+  d.text(String(a.rank), x, y + 2, { align: "center" });
+  d.setFont("UICSans", "bold");
+  d.setFontSize(7);
+  d.text("P L A C E", x, y + 7, { align: "center" });
+}
+
 function renderParticipantCertificate(
   doc: jsPDF,
   data: CertificatePdfData,
   signatories: [SignatoryRenderInfo, SignatoryRenderInfo],
   verifyUrl: string,
   qrDataUrl: string,
-  logos: CertificateLogoSet
+  logos: CertificateLogoSet,
 ): void {
   const width = 297;
   const height = 210;
   const isWinner = data.recipientCategory === "winner";
   const isAppreciationTitle =
-    (data.customTitle && data.customTitle.toUpperCase().includes("APPRECIATION")) ||
-    (data.certificateType && data.certificateType.toUpperCase().includes("APPRECIATION"));
+    (data.customTitle &&
+      data.customTitle.toUpperCase().includes("APPRECIATION")) ||
+    (data.certificateType &&
+      data.certificateType.toUpperCase().includes("APPRECIATION"));
 
-  // 1. Background: Warm Ivory Paper
-  fill(doc, COLOR.ivory);
-  doc.rect(0, 0, width, height, "F");
+  const placement = isWinner && winnerPlace(data.role);
+  const award = placement ? awardStyles[placement.id] : undefined;
+  if (award) drawAwardFrame(doc, award);
+  else {
+    // 1. Background: Warm Ivory Paper
+    fill(doc, COLOR.ivory);
+    doc.rect(0, 0, width, height, "F");
 
-  // 2. Horizontal Gold Accent Hairlines (Top & Bottom)
-  stroke(doc, COLOR.gold);
-  doc.setLineWidth(0.35);
-  doc.line(28, 10, 269, 10);
-  doc.setLineWidth(0.18);
-  doc.line(28, 11.5, 269, 11.5);
+    // 2. Horizontal Gold Accent Hairlines (Top & Bottom)
+    stroke(doc, COLOR.gold);
+    doc.setLineWidth(0.35);
+    doc.line(28, 10, 269, 10);
+    doc.setLineWidth(0.18);
+    doc.line(28, 11.5, 269, 11.5);
 
-  doc.setLineWidth(0.18);
-  doc.line(30, 198.5, 267, 198.5);
-  doc.setLineWidth(0.35);
-  doc.line(30, 200, 267, 200);
+    doc.setLineWidth(0.18);
+    doc.line(30, 198.5, 267, 198.5);
+    doc.setLineWidth(0.35);
+    doc.line(30, 200, 267, 200);
 
-  // 3. Left Vertical Curved Border (Emerald Wave & Gold Ribbon)
-  fill(doc, COLOR.emerald);
-  doc.moveTo(0, 0);
-  doc.lineTo(24, 0);
-  doc.curveTo(12, 65, 15, 145, 25, 210);
-  doc.lineTo(0, 210);
-  doc.fill();
+    // 3. Left Vertical Curved Border (Emerald Wave & Gold Ribbon)
+    fill(doc, COLOR.emerald);
+    doc.moveTo(0, 0);
+    doc.lineTo(24, 0);
+    doc.curveTo(12, 65, 15, 145, 25, 210);
+    doc.lineTo(0, 210);
+    doc.fill();
 
-  fill(doc, COLOR.gold);
-  doc.moveTo(24, 0);
-  doc.curveTo(12, 65, 15, 145, 25, 210);
-  doc.lineTo(26.5, 210);
-  doc.curveTo(16.5, 145, 13.5, 65, 25.5, 0);
-  doc.fill();
+    fill(doc, COLOR.gold);
+    doc.moveTo(24, 0);
+    doc.curveTo(12, 65, 15, 145, 25, 210);
+    doc.lineTo(26.5, 210);
+    doc.curveTo(16.5, 145, 13.5, 65, 25.5, 0);
+    doc.fill();
 
-  stroke(doc, COLOR.emeraldTeal);
-  doc.setLineWidth(0.3);
-  doc.moveTo(27, 0);
-  doc.curveTo(15, 65, 18, 145, 28.5, 210);
-  doc.stroke();
-
-  // Delicate wave filigree in bottom-left corner
-  stroke(doc, COLOR.goldSoft);
-  doc.setLineWidth(0.15);
-  for (let i = 0; i < 9; i++) {
-    const offset = i * 2.8;
-    doc.moveTo(8 + offset * 0.4, 210);
-    doc.curveTo(22 + offset, 195 - offset * 0.6, 30 + offset * 1.2, 175 - offset, 42 + offset * 0.5, 160 + offset * 0.8);
+    stroke(doc, COLOR.emeraldTeal);
+    doc.setLineWidth(0.3);
+    doc.moveTo(27, 0);
+    doc.curveTo(15, 65, 18, 145, 28.5, 210);
     doc.stroke();
-  }
 
-  // 4. Right Vertical Curved Border (Mirrored Emerald Wave & Gold Ribbon)
-  fill(doc, COLOR.emerald);
-  doc.moveTo(width, 0);
-  doc.lineTo(width - 24, 0);
-  doc.curveTo(width - 12, 65, width - 15, 145, width - 25, 210);
-  doc.lineTo(width, 210);
-  doc.fill();
+    // Delicate wave filigree in bottom-left corner
+    stroke(doc, COLOR.goldSoft);
+    doc.setLineWidth(0.15);
+    for (let i = 0; i < 9; i++) {
+      const offset = i * 2.8;
+      doc.moveTo(8 + offset * 0.4, 210);
+      doc.curveTo(
+        22 + offset,
+        195 - offset * 0.6,
+        30 + offset * 1.2,
+        175 - offset,
+        42 + offset * 0.5,
+        160 + offset * 0.8,
+      );
+      doc.stroke();
+    }
 
-  fill(doc, COLOR.gold);
-  doc.moveTo(width - 24, 0);
-  doc.curveTo(width - 12, 65, width - 15, 145, width - 25, 210);
-  doc.lineTo(width - 26.5, 210);
-  doc.curveTo(width - 16.5, 145, width - 13.5, 65, width - 25.5, 0);
-  doc.fill();
+    // 4. Right Vertical Curved Border (Mirrored Emerald Wave & Gold Ribbon)
+    fill(doc, COLOR.emerald);
+    doc.moveTo(width, 0);
+    doc.lineTo(width - 24, 0);
+    doc.curveTo(width - 12, 65, width - 15, 145, width - 25, 210);
+    doc.lineTo(width, 210);
+    doc.fill();
 
-  stroke(doc, COLOR.emeraldTeal);
-  doc.setLineWidth(0.3);
-  doc.moveTo(width - 27, 0);
-  doc.curveTo(width - 15, 65, width - 18, 145, width - 28.5, 210);
-  doc.stroke();
+    fill(doc, COLOR.gold);
+    doc.moveTo(width - 24, 0);
+    doc.curveTo(width - 12, 65, width - 15, 145, width - 25, 210);
+    doc.lineTo(width - 26.5, 210);
+    doc.curveTo(width - 16.5, 145, width - 13.5, 65, width - 25.5, 0);
+    doc.fill();
 
-  // Delicate wave filigree in top-right corner
-  stroke(doc, COLOR.goldSoft);
-  doc.setLineWidth(0.15);
-  for (let i = 0; i < 9; i++) {
-    const offset = i * 2.8;
-    doc.moveTo(width - 8 - offset * 0.4, 0);
-    doc.curveTo(width - 22 - offset, 15 + offset * 0.6, width - 30 - offset * 1.2, 35 + offset, width - 42 - offset * 0.5, 50 - offset * 0.8);
+    stroke(doc, COLOR.emeraldTeal);
+    doc.setLineWidth(0.3);
+    doc.moveTo(width - 27, 0);
+    doc.curveTo(width - 15, 65, width - 18, 145, width - 28.5, 210);
     doc.stroke();
-  }
 
+    // Delicate wave filigree in top-right corner
+    stroke(doc, COLOR.goldSoft);
+    doc.setLineWidth(0.15);
+    for (let i = 0; i < 9; i++) {
+      const offset = i * 2.8;
+      doc.moveTo(width - 8 - offset * 0.4, 0);
+      doc.curveTo(
+        width - 22 - offset,
+        15 + offset * 0.6,
+        width - 30 - offset * 1.2,
+        35 + offset,
+        width - 42 - offset * 0.5,
+        50 - offset * 0.8,
+      );
+      doc.stroke();
+    }
+  }
   // 5. Official Three-Logo Institutional Header (Unstop | UIC | SRM University–AP)
   drawCertificateLogoHeader(doc, logos, {
     centerY: 21,
-    leftX: 40,
-    rightX: 257,
+    leftX: award ? 46 : 40,
+    rightX: award ? 251 : 257,
     centerX: width / 2,
     maxHeight: 16,
   });
@@ -465,51 +708,81 @@ function renderParticipantCertificate(
   const fallbackQualifier = isAppreciationTitle
     ? "OF APPRECIATION"
     : isWinner
-    ? "OF ACHIEVEMENT"
-    : "OF PARTICIPATION";
-  const qualifier = resolveTitleQualifier(data, qualifierFromCertificateType(data) ?? fallbackQualifier);
+      ? "OF ACHIEVEMENT"
+      : "OF PARTICIPATION";
+  const qualifier = resolveTitleQualifier(
+    data,
+    qualifierFromCertificateType(data) ?? fallbackQualifier,
+  );
   drawCertificateTitle(doc, {
     centerX: width / 2,
     qualifier,
     mainBaseline: 48,
     qualifierBaseline: 57,
     ruleY: 57,
-    mainSize: 34,
+    winnerTitle: Boolean(award), mainCharSpace: award ? 1.8 : 1, mainSize: award ? 30 : 34,
     qualifierSize: 12,
-    mainColor: COLOR.navy,
-    qualifierColor: COLOR.emerald,
-    ruleColor: COLOR.gold,
+    mainColor: award?.dark ?? COLOR.navy,
+    qualifierColor: award?.accent ?? COLOR.emerald,
+    ruleColor: award?.metal ?? COLOR.gold,
   });
 
   // 7. Classification Badge (PARTICIPANT • SPECIAL RECOGNITION / WINNER / category)
-  const appreciationBadgeBase = data.specialRecognition || "SPECIAL RECOGNITION";
-  const placement = isWinner && winnerPlace(data.role);
-  const categoryLabel = (
-    placement ? placement.name.split(" /")[0] : isAppreciationTitle && (data.recipientCategory === "participant" || isWinner)
-      ? `${isWinner ? "WINNER" : "PARTICIPANT"} • ${appreciationBadgeBase}`
-      : data.specialRecognition ||
-        getCertificateCategoryLabel(data.recipientCategory) ||
-        (isWinner ? "WINNER" : "PARTICIPANT")
-  ).toUpperCase();
-  const badgeWidth = Math.max(36, doc.getTextWidth(categoryLabel) + 12);
-  fill(doc, [242, 248, 244]);
-  stroke(doc, COLOR.emerald);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(width / 2 - badgeWidth / 2, 62, badgeWidth, 5.5, 1.5, 1.5, "FD");
-  doc.setFont("UICSans", "bold");
-  doc.setFontSize(6.5);
-  ink(doc, COLOR.emerald);
-  doc.text(categoryLabel, width / 2, 66, { align: "center" });
+  const appreciationBadgeBase =
+    data.specialRecognition || "SPECIAL RECOGNITION";
 
+  const categoryLabel = (
+    placement
+      ? placement.name.split(" /")[0]
+      : isAppreciationTitle &&
+          (data.recipientCategory === "participant" || isWinner)
+        ? `${isWinner ? "WINNER" : "PARTICIPANT"} • ${appreciationBadgeBase}`
+        : data.specialRecognition ||
+          getCertificateCategoryLabel(data.recipientCategory) ||
+          (isWinner ? "WINNER" : "PARTICIPANT")
+  ).toUpperCase();
+  if (award && placement) {
+    fill(doc, award.dark);
+    doc.roundedRect(112.5, 61, 72, 9, 1, 1, "F");
+    ink(doc, COLOR.white);
+    doc.setFont("UICSans", "bold");
+    doc.setFontSize(10);
+    doc.text(
+      placement.name.toUpperCase().replace(" / ", "  •  "),
+      148.5,
+      66.8,
+      { align: "center" },
+    );
+  } else {
+    const badgeWidth = Math.max(36, doc.getTextWidth(categoryLabel) + 12);
+    fill(doc, [242, 248, 244]);
+    stroke(doc, award?.accent ?? COLOR.emerald);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(
+      width / 2 - badgeWidth / 2,
+      62,
+      badgeWidth,
+      5.5,
+      1.5,
+      1.5,
+      "FD",
+    );
+    doc.setFont("UICSans", "bold");
+    doc.setFontSize(6.5);
+    ink(doc, award?.accent ?? COLOR.emerald);
+    doc.text(categoryLabel, width / 2, 66, { align: "center" });
+  }
   // 8. Recipient Introduction
   doc.setFont("times", "italic");
   doc.setFontSize(10.5);
   ink(doc, COLOR.slateSoft);
-  doc.text("This certificate is proudly presented to", width / 2, 75.5, { align: "center" });
+  doc.text("This certificate is proudly presented to", width / 2, 75.5, {
+    align: "center",
+  });
 
   // 9. Recipient Name in Warm Amber Gold (large, prominent)
   doc.setFont("times", "bolditalic");
-  let recipientFontSize = 26;
+  let recipientFontSize = award ? 32 : 26;
   doc.setFontSize(recipientFontSize);
   const recipientName = data.recipientName || "Recipient Name";
   let recipientLines = doc.splitTextToSize(recipientName, 200);
@@ -518,45 +791,71 @@ function renderParticipantCertificate(
     doc.setFontSize(recipientFontSize);
     recipientLines = doc.splitTextToSize(recipientName, 200);
   }
-  if (recipientLines.length > 2) throw new Error("The recipient name is too long for the certificate layout.");
-  ink(doc, COLOR.nameGold);
+  if (recipientLines.length > 2)
+    throw new Error(
+      "The recipient name is too long for the certificate layout.",
+    );
+  ink(doc, award?.accent ?? COLOR.nameGold);
   const recipientNameY = 89;
-  doc.text(recipientLines, width / 2, recipientNameY, { align: "center", lineHeightFactor: 1.15 });
+  doc.text(recipientLines, width / 2, recipientNameY, {
+    align: "center",
+    lineHeightFactor: 1.15,
+  });
 
   // Decorative gold underline beneath the final name line
-  const underlineY = recipientNameY + (recipientLines.length - 1) * lineStep(recipientFontSize, 1.15) + 4;
-  const nameUnderlineWidth = Math.min(100, Math.max(60, doc.getTextWidth(recipientLines[recipientLines.length - 1]) * 0.7));
-  stroke(doc, COLOR.gold);
+  const underlineY =
+    recipientNameY +
+    (recipientLines.length - 1) * lineStep(recipientFontSize, 1.15) +
+    4;
+  const nameUnderlineWidth = Math.min(
+    100,
+    Math.max(
+      60,
+      doc.getTextWidth(recipientLines[recipientLines.length - 1]) * 0.7,
+    ),
+  );
+  stroke(doc, award?.metal ?? COLOR.gold);
   doc.setLineWidth(0.4);
-  doc.line(width / 2 - nameUnderlineWidth / 2, underlineY, width / 2 + nameUnderlineWidth / 2, underlineY);
-  fill(doc, COLOR.gold);
+  doc.line(
+    width / 2 - nameUnderlineWidth / 2,
+    underlineY,
+    width / 2 + nameUnderlineWidth / 2,
+    underlineY,
+  );
+  fill(doc, award?.metal ?? COLOR.gold);
   doc.circle(width / 2, underlineY, 0.75, "FD");
 
   // Optional Role / Team
-  let currentY = underlineY + 7;
-  if (data.role) {
+  let currentY = underlineY + (award ? 12 : 7);
+  if (data.role && !award) {
     doc.setFont("UICSans", "bold");
     doc.setFontSize(9);
-    ink(doc, COLOR.emerald);
-    const roleText = [data.role, data.team ? `• ${data.team}` : ""].filter(Boolean).join(" ");
+    ink(doc, award?.accent ?? COLOR.emerald);
+    const roleText = [data.role, data.team ? `• ${data.team}` : ""]
+      .filter(Boolean)
+      .join(" ");
     const roleLines = doc.splitTextToSize(roleText, 200);
-    doc.text(roleLines, width / 2, currentY, { align: "center", lineHeightFactor: 1.2 });
+    doc.text(roleLines, width / 2, currentY, {
+      align: "center",
+      lineHeightFactor: 1.2,
+    });
     currentY += roleLines.length * lineStep(9, 1.2) + 3;
   }
 
   // 10. Event Participation Description Paragraph
   doc.setFont("UICSans", "normal");
   const formattedEventDate = formatEventDate(data.eventDate) || data.eventDate;
-  const organizerOrg = data.organizerOrganization || "Unstop Igniters Club, SRM University–AP";
+  const organizerOrg =
+    data.organizerOrganization || "Unstop Igniters Club, SRM University–AP";
   const defaultDesc = isWinner
     ? `This certificate is awarded in recognition of outstanding performance and achievement in ${data.eventTitle}, organized by ${organizerOrg}${formattedEventDate ? ` on ${formattedEventDate}` : ""}.`
     : isAppreciationTitle
-    ? `This certificate is awarded in sincere appreciation of exceptional performance, initiative, and dedication in ${data.eventTitle}, organized by ${organizerOrg}${formattedEventDate ? ` on ${formattedEventDate}` : ""}.`
-    : `This certificate is awarded in recognition of participation in ${data.eventTitle}, organized by ${organizerOrg}${formattedEventDate ? ` on ${formattedEventDate}` : ""}.`;
+      ? `This certificate is awarded in sincere appreciation of exceptional performance, initiative, and dedication in ${data.eventTitle}, organized by ${organizerOrg}${formattedEventDate ? ` on ${formattedEventDate}` : ""}.`
+      : `This certificate is awarded in recognition of participation in ${data.eventTitle}, organized by ${organizerOrg}${formattedEventDate ? ` on ${formattedEventDate}` : ""}.`;
   const descText = data.contributionSummary || defaultDesc;
 
   const maxDescLines = recipientLines.length > 1 ? 4 : 5;
-  let descFontSize = 9.5;
+  let descFontSize = award ? 12 : 9.5;
   doc.setFontSize(descFontSize);
   let descLines = doc.splitTextToSize(descText, 190);
   while (descLines.length > maxDescLines && descFontSize > 8) {
@@ -564,9 +863,15 @@ function renderParticipantCertificate(
     doc.setFontSize(descFontSize);
     descLines = doc.splitTextToSize(descText, 190);
   }
-  if (descLines.length > maxDescLines + 1) throw new Error("The certificate statement is too long for the A4 layout. Shorten it before issuing.");
+  if (descLines.length > maxDescLines + 1)
+    throw new Error(
+      "The certificate statement is too long for the A4 layout. Shorten it before issuing.",
+    );
   ink(doc, COLOR.ink);
-  doc.text(descLines, width / 2, currentY, { align: "center", lineHeightFactor: 1.35 });
+  doc.text(descLines, width / 2, currentY, {
+    align: "center",
+    lineHeightFactor: 1.35,
+  });
   currentY += descLines.length * lineStep(descFontSize, 1.35) + 3;
 
   // Metadata Line (Event, Date, Venue)
@@ -576,53 +881,68 @@ function renderParticipantCertificate(
   const metaParts = [
     `Event: ${data.eventTitle}`,
     formattedEventDate ? `Date: ${formattedEventDate}` : null,
-    data.eventVenue ? `Venue: ${data.eventVenue}` : (data.eventIsOnline ? "Online" : null),
-  ].filter(Boolean).join("  |  ");
+    data.eventVenue
+      ? `Venue: ${data.eventVenue}`
+      : data.eventIsOnline
+        ? "Online"
+        : null,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
   const metaLines = doc.splitTextToSize(metaParts, 225);
-  doc.text(metaLines, width / 2, currentY + 1.5, { align: "center", lineHeightFactor: 1.25 });
-  const metadataBottom = currentY + 1.5 + (metaLines.length - 1) * lineStep(8, 1.25) + 1.5;
+  doc.text(metaLines, width / 2, currentY + 1.5, {
+    align: "center",
+    lineHeightFactor: 1.25,
+  });
+  const metadataBottom =
+    currentY + 1.5 + (metaLines.length - 1) * lineStep(8, 1.25) + 1.5;
 
   // 11. Central Award Medallion (between the two signatures; adapts to text height)
   const medalY = Math.min(155, Math.max(150, metadataBottom + 4));
   const medalX = width / 2;
 
-  // Gold ribbon tails with V-notches
-  fill(doc, COLOR.gold);
-  doc.moveTo(medalX - 6, medalY + 6);
-  doc.lineTo(medalX - 10, medalY + 22);
-  doc.lineTo(medalX - 6, medalY + 19);
-  doc.lineTo(medalX - 2, medalY + 22);
-  doc.lineTo(medalX - 2, medalY + 6);
-  doc.fill();
+  if (award) {
+    if (metadataBottom > 137)
+      throw Error("Shorten the award text to fit above the seal.");
+    drawRankSeal(doc, award, 155);
+  } else {
+    // Gold ribbon tails with V-notches
+    fill(doc, award?.metal ?? COLOR.gold);
+    doc.moveTo(medalX - 6, medalY + 6);
+    doc.lineTo(medalX - 10, medalY + 22);
+    doc.lineTo(medalX - 6, medalY + 19);
+    doc.lineTo(medalX - 2, medalY + 22);
+    doc.lineTo(medalX - 2, medalY + 6);
+    doc.fill();
 
-  doc.moveTo(medalX + 6, medalY + 6);
-  doc.lineTo(medalX + 10, medalY + 22);
-  doc.lineTo(medalX + 6, medalY + 19);
-  doc.lineTo(medalX + 2, medalY + 22);
-  doc.lineTo(medalX + 2, medalY + 6);
-  doc.fill();
+    doc.moveTo(medalX + 6, medalY + 6);
+    doc.lineTo(medalX + 10, medalY + 22);
+    doc.lineTo(medalX + 6, medalY + 19);
+    doc.lineTo(medalX + 2, medalY + 22);
+    doc.lineTo(medalX + 2, medalY + 6);
+    doc.fill();
 
-  // Medal outer disc
-  fill(doc, COLOR.gold);
-  doc.circle(medalX, medalY, 11, "F");
-  // Emerald inner disc
-  fill(doc, COLOR.emerald);
-  doc.circle(medalX, medalY, 9.2, "F");
-  // Gold inner hairline
-  stroke(doc, COLOR.gold);
-  doc.setLineWidth(0.4);
-  doc.circle(medalX, medalY, 8, "S");
+    // Medal outer disc
+    fill(doc, award?.metal ?? COLOR.gold);
+    doc.circle(medalX, medalY, 11, "F");
+    // Emerald inner disc
+    fill(doc, award?.accent ?? COLOR.emerald);
+    doc.circle(medalX, medalY, 9.2, "F");
+    // Gold inner hairline
+    stroke(doc, award?.metal ?? COLOR.gold);
+    doc.setLineWidth(0.4);
+    doc.circle(medalX, medalY, 8, "S");
 
-  // Medal typography
-  doc.setFont("UICSans", "bold");
-  doc.setFontSize(4.5);
-  ink(doc, COLOR.white);
-  doc.text("UIC SRM AP", medalX, medalY - 2.5, { align: "center" });
-  doc.setFontSize(6.5);
-  doc.text("VERIFIED", medalX, medalY + 0.8, { align: "center" });
-  doc.setFontSize(4);
-  doc.text("EXCELLENCE", medalX, medalY + 3.8, { align: "center" });
-
+    // Medal typography
+    doc.setFont("UICSans", "bold");
+    doc.setFontSize(4.5);
+    ink(doc, COLOR.white);
+    doc.text("UIC SRM AP", medalX, medalY - 2.5, { align: "center" });
+    doc.setFontSize(6.5);
+    doc.text("VERIFIED", medalX, medalY + 0.8, { align: "center" });
+    doc.setFontSize(4);
+    doc.text("EXCELLENCE", medalX, medalY + 3.8, { align: "center" });
+  }
   // 12. Signatures (Left: Faculty Coordinator, Right: President)
   const sigY = 169;
   const sig1X = 74;
@@ -640,7 +960,12 @@ function renderParticipantCertificate(
   doc.setFont("UICSans", "normal");
   doc.setFontSize(7);
   ink(doc, COLOR.slate);
-  doc.text(doc.splitTextToSize(signatories[0].designation, 62), sig1X, sigY + 8.5, { align: "center", lineHeightFactor: 1.15 });
+  doc.text(
+    doc.splitTextToSize(signatories[0].designation, 62),
+    sig1X,
+    sigY + 8.5,
+    { align: "center", lineHeightFactor: 1.15 },
+  );
 
   // Signatory 2 (President)
   drawSignatureImage(doc, signatories[1], sig2X, sigY, 48, 11);
@@ -654,10 +979,15 @@ function renderParticipantCertificate(
   doc.setFont("UICSans", "normal");
   doc.setFontSize(7);
   ink(doc, COLOR.slate);
-  doc.text(doc.splitTextToSize(signatories[1].designation, 62), sig2X, sigY + 8.5, { align: "center", lineHeightFactor: 1.15 });
+  doc.text(
+    doc.splitTextToSize(signatories[1].designation, 62),
+    sig2X,
+    sigY + 8.5,
+    { align: "center", lineHeightFactor: 1.15 },
+  );
 
   // 13. Security & Scannable QR Code Footer
-  const qrX = 33;
+  const qrX = award ? 49 : 33;
   const qrY = height - 28;
   if (qrDataUrl) {
     try {
@@ -682,13 +1012,22 @@ function renderParticipantCertificate(
   ink(doc, COLOR.line);
   doc.text(`Verify URL: ${verifyUrl}`, qrX + 18, qrY + 12.5);
 
-  const stampX = width - 33;
+  const stampX = width - (award ? 49 : 33);
   doc.setFont("UICSans", "normal");
   doc.setFontSize(6.5);
   ink(doc, COLOR.slate);
-  doc.text(`Issued: ${formatEventDate(data.issueDate) || data.issueDate || formatEventDate(new Date().toISOString())}`, stampX, qrY + 5.5, { align: "right" });
-  doc.text("Tamper-Evident Digital Credential", stampX, qrY + 9.5, { align: "right" });
-  doc.text("SRM University–AP Official Record", stampX, qrY + 13.5, { align: "right" });
+  doc.text(
+    `Issued: ${formatEventDate(data.issueDate) || data.issueDate || formatEventDate(new Date().toISOString())}`,
+    stampX,
+    qrY + 5.5,
+    { align: "right" },
+  );
+  doc.text("Tamper-Evident Digital Credential", stampX, qrY + 9.5, {
+    align: "right",
+  });
+  doc.text("SRM University–AP Official Record", stampX, qrY + 13.5, {
+    align: "right",
+  });
 }
 
 // ============================================================================
@@ -700,7 +1039,7 @@ function renderOrganizerCertificate(
   signatories: [SignatoryRenderInfo, SignatoryRenderInfo],
   verifyUrl: string,
   qrDataUrl: string,
-  logos: CertificateLogoSet
+  logos: CertificateLogoSet,
 ): void {
   const width = 297;
   const height = 210;
@@ -806,7 +1145,10 @@ function renderOrganizerCertificate(
   });
 
   // 7. Large Premium Certificate Title
-  const qualifier = resolveTitleQualifier(data, qualifierFromCertificateType(data) ?? "OF APPRECIATION");
+  const qualifier = resolveTitleQualifier(
+    data,
+    qualifierFromCertificateType(data) ?? "OF APPRECIATION",
+  );
   drawCertificateTitle(doc, {
     centerX: width / 2,
     qualifier,
@@ -824,20 +1166,28 @@ function renderOrganizerCertificate(
 
   // 8. Classification Badge (ORGANIZER / VOLUNTEER / SPECIAL RECOGNITION …)
   const isOrganizerCategory = data.recipientCategory === "organizer";
-  const isParticipantCategory = data.recipientCategory === "participant" || data.recipientCategory === "winner";
-  const isParticipantAppreciation = isParticipantCategory && (
-    (data.customTitle && data.customTitle.toUpperCase().includes("APPRECIATION")) ||
-    (data.certificateType && data.certificateType.toUpperCase().includes("APPRECIATION")) ||
-    data.themeKey === "organizer-forest" ||
-    data.themeKey === "organizer-prestige"
-  );
+  const isParticipantCategory =
+    data.recipientCategory === "participant" ||
+    data.recipientCategory === "winner";
+  const isParticipantAppreciation =
+    isParticipantCategory &&
+    ((data.customTitle &&
+      data.customTitle.toUpperCase().includes("APPRECIATION")) ||
+      (data.certificateType &&
+        data.certificateType.toUpperCase().includes("APPRECIATION")) ||
+      data.themeKey === "organizer-forest" ||
+      data.themeKey === "organizer-prestige");
   const isAppreciationType = Boolean(
-    (data.customTitle && data.customTitle.toUpperCase().includes("APPRECIATION")) ||
-    (data.certificateType && data.certificateType.toUpperCase().includes("APPRECIATION"))
+    (data.customTitle &&
+      data.customTitle.toUpperCase().includes("APPRECIATION")) ||
+      (data.certificateType &&
+        data.certificateType.toUpperCase().includes("APPRECIATION")),
   );
   // 8. Classification Badge (PARTICIPANT • SPECIAL RECOGNITION / ORGANIZER / category)
   const isWinner = data.recipientCategory === "winner";
-  const recognitionBase = data.specialRecognition || (isAppreciationType ? "SPECIAL RECOGNITION" : "RECOGNITION");
+  const recognitionBase =
+    data.specialRecognition ||
+    (isAppreciationType ? "SPECIAL RECOGNITION" : "RECOGNITION");
   const categoryLabel = (
     isParticipantAppreciation && isParticipantCategory
       ? `${isWinner ? "WINNER" : "PARTICIPANT"} • ${recognitionBase}`
@@ -848,7 +1198,15 @@ function renderOrganizerCertificate(
 
   const orgBadgeWidth = Math.max(26, doc.getTextWidth(categoryLabel) + 10);
   fill(doc, COLOR.emerald);
-  doc.roundedRect(width / 2 - orgBadgeWidth / 2, 64, orgBadgeWidth, 5.5, 1.2, 1.2, "F");
+  doc.roundedRect(
+    width / 2 - orgBadgeWidth / 2,
+    64,
+    orgBadgeWidth,
+    5.5,
+    1.2,
+    1.2,
+    "F",
+  );
   doc.setFont("UICSans", "bold");
   doc.setFontSize(6.5);
   ink(doc, COLOR.white);
@@ -871,18 +1229,36 @@ function renderOrganizerCertificate(
     doc.setFontSize(recipientFontSize);
     recipientLines = doc.splitTextToSize(recipientName, 190);
   }
-  if (recipientLines.length > 2) throw new Error("The recipient name is too long for the certificate layout.");
+  if (recipientLines.length > 2)
+    throw new Error(
+      "The recipient name is too long for the certificate layout.",
+    );
   ink(doc, COLOR.charcoal);
   const nameBaseline = 91;
   const nameLineStep = lineStep(recipientFontSize, 1.5);
-  doc.text(recipientLines, width / 2, nameBaseline, { align: "center", lineHeightFactor: 1.5 });
+  doc.text(recipientLines, width / 2, nameBaseline, {
+    align: "center",
+    lineHeightFactor: 1.5,
+  });
 
   // Gold underline with diamond terminals beneath the name
-  const underlineY = nameBaseline + (recipientLines.length - 1) * nameLineStep + 8;
-  const nameUnderlineWidth = Math.min(110, Math.max(70, doc.getTextWidth(recipientLines[recipientLines.length - 1]) * 0.8));
+  const underlineY =
+    nameBaseline + (recipientLines.length - 1) * nameLineStep + 8;
+  const nameUnderlineWidth = Math.min(
+    110,
+    Math.max(
+      70,
+      doc.getTextWidth(recipientLines[recipientLines.length - 1]) * 0.8,
+    ),
+  );
   stroke(doc, COLOR.goldRich);
   doc.setLineWidth(0.4);
-  doc.line(width / 2 - nameUnderlineWidth / 2, underlineY, width / 2 + nameUnderlineWidth / 2, underlineY);
+  doc.line(
+    width / 2 - nameUnderlineWidth / 2,
+    underlineY,
+    width / 2 + nameUnderlineWidth / 2,
+    underlineY,
+  );
   fill(doc, COLOR.goldRich);
   doc.circle(width / 2 - nameUnderlineWidth / 2 - 2.5, underlineY, 0.7, "F");
   doc.circle(width / 2 + nameUnderlineWidth / 2 + 2.5, underlineY, 0.7, "F");
@@ -890,19 +1266,25 @@ function renderOrganizerCertificate(
   // 11. Role / Team
   let currentY = underlineY + 7;
   if (data.role || data.team) {
-    const roleText = [data.role, data.team ? `• ${data.team}` : ""].filter(Boolean).join(" ");
+    const roleText = [data.role, data.team ? `• ${data.team}` : ""]
+      .filter(Boolean)
+      .join(" ");
     doc.setFont("UICSans", "bold");
     doc.setFontSize(8.5);
     ink(doc, COLOR.emerald);
     const roleLines = doc.splitTextToSize(roleText, 190);
-    doc.text(roleLines, width / 2, currentY, { align: "center", lineHeightFactor: 1.2 });
+    doc.text(roleLines, width / 2, currentY, {
+      align: "center",
+      lineHeightFactor: 1.2,
+    });
     currentY += roleLines.length * lineStep(8.5, 1.2) + 4;
   }
 
   // 12. Appreciation Statement Paragraph
   doc.setFont("UICSans", "normal");
   const formattedEventDate = formatEventDate(data.eventDate) || data.eventDate;
-  const organizerOrg = data.organizerOrganization || "Unstop Igniters Club, SRM University–AP";
+  const organizerOrg =
+    data.organizerOrganization || "Unstop Igniters Club, SRM University–AP";
   const defaultStatement = isParticipantCategory
     ? `In recognition of outstanding performance, creativity, initiative, and dedication demonstrated during ${data.eventTitle}. Your valuable contribution and enthusiasm are sincerely appreciated by ${organizerOrg}.`
     : `In recognition of valuable contributions, dedication, and efforts towards the successful organization of ${data.eventTitle} by ${organizerOrg}.`;
@@ -917,9 +1299,15 @@ function renderOrganizerCertificate(
     doc.setFontSize(blurbFontSize);
     statementLines = doc.splitTextToSize(statement, 170);
   }
-  if (statementLines.length > maxStatementLines + 1) throw new Error("The certificate statement is too long for the A4 layout. Shorten it before issuing.");
+  if (statementLines.length > maxStatementLines + 1)
+    throw new Error(
+      "The certificate statement is too long for the A4 layout. Shorten it before issuing.",
+    );
   ink(doc, COLOR.ink);
-  doc.text(statementLines, width / 2, currentY, { align: "center", lineHeightFactor: 1.35 });
+  doc.text(statementLines, width / 2, currentY, {
+    align: "center",
+    lineHeightFactor: 1.35,
+  });
   currentY += statementLines.length * lineStep(blurbFontSize, 1.35) + 3.5;
 
   // Metadata Line (Event, Date, Venue)
@@ -929,11 +1317,21 @@ function renderOrganizerCertificate(
   const metaParts = [
     `Event: ${data.eventTitle}`,
     formattedEventDate ? `Date: ${formattedEventDate}` : null,
-    data.eventVenue ? `Venue: ${data.eventVenue}` : (data.eventIsOnline ? "Online" : null),
-  ].filter(Boolean).join("  |  ");
+    data.eventVenue
+      ? `Venue: ${data.eventVenue}`
+      : data.eventIsOnline
+        ? "Online"
+        : null,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
   const metaLines = doc.splitTextToSize(metaParts, 200);
-  doc.text(metaLines, width / 2, currentY + 1.5, { align: "center", lineHeightFactor: 1.25 });
-  const metadataBottom = currentY + 1.5 + (metaLines.length - 1) * lineStep(7.5, 1.25) + 1.5;
+  doc.text(metaLines, width / 2, currentY + 1.5, {
+    align: "center",
+    lineHeightFactor: 1.25,
+  });
+  const metadataBottom =
+    currentY + 1.5 + (metaLines.length - 1) * lineStep(7.5, 1.25) + 1.5;
 
   // 13. Dual Signatures (Left: Faculty Coordinator, Right: President)
   const sigY = Math.min(170, Math.max(167, metadataBottom + 6));
@@ -952,7 +1350,12 @@ function renderOrganizerCertificate(
   doc.setFont("UICSans", "normal");
   doc.setFontSize(6.5);
   ink(doc, COLOR.slate);
-  doc.text(doc.splitTextToSize(signatories[0].designation, 58), sig1X, sigY + 7.5, { align: "center", lineHeightFactor: 1.15 });
+  doc.text(
+    doc.splitTextToSize(signatories[0].designation, 58),
+    sig1X,
+    sigY + 7.5,
+    { align: "center", lineHeightFactor: 1.15 },
+  );
 
   // President
   drawSignatureImage(doc, signatories[1], sig2X, sigY, 44, 11);
@@ -966,7 +1369,12 @@ function renderOrganizerCertificate(
   doc.setFont("UICSans", "normal");
   doc.setFontSize(6.5);
   ink(doc, COLOR.slate);
-  doc.text(doc.splitTextToSize(signatories[1].designation, 58), sig2X, sigY + 7.5, { align: "center", lineHeightFactor: 1.15 });
+  doc.text(
+    doc.splitTextToSize(signatories[1].designation, 58),
+    sig2X,
+    sigY + 7.5,
+    { align: "center", lineHeightFactor: 1.15 },
+  );
 
   // 14. Laurel Recognition Emblem centered between the signature blocks
   const emblemX = width / 2;
@@ -981,8 +1389,18 @@ function renderOrganizerCertificate(
   fill(doc, COLOR.goldPale);
   for (let a = -60; a <= 60; a += 24) {
     const rad = (a * Math.PI) / 180;
-    doc.circle(emblemX - 7.6 * Math.cos(rad), emblemY + 7.6 * Math.sin(rad), 0.7, "F");
-    doc.circle(emblemX + 7.6 * Math.cos(rad), emblemY + 7.6 * Math.sin(rad), 0.7, "F");
+    doc.circle(
+      emblemX - 7.6 * Math.cos(rad),
+      emblemY + 7.6 * Math.sin(rad),
+      0.7,
+      "F",
+    );
+    doc.circle(
+      emblemX + 7.6 * Math.cos(rad),
+      emblemY + 7.6 * Math.sin(rad),
+      0.7,
+      "F",
+    );
   }
   doc.setFont("UICSans", "bold");
   doc.setFontSize(3.6);
@@ -1008,11 +1426,20 @@ function renderOrganizerCertificate(
   doc.setFont("UICSans", "bold");
   doc.setFontSize(6);
   ink(doc, COLOR.charcoal);
-  doc.text(`ID: ${data.certificateNumber}`, stampRightX, qrY + 17.5, { align: "right" });
+  doc.text(`ID: ${data.certificateNumber}`, stampRightX, qrY + 17.5, {
+    align: "right",
+  });
   doc.setFont("UICSans", "normal");
   ink(doc, COLOR.slate);
-  doc.text(`Issued: ${formatEventDate(data.issueDate) || data.issueDate || formatEventDate(new Date().toISOString())}`, stampRightX, qrY + 21, { align: "right" });
-  doc.text("Tamper-Evident Record", stampRightX, qrY + 24.5, { align: "right" });
+  doc.text(
+    `Issued: ${formatEventDate(data.issueDate) || data.issueDate || formatEventDate(new Date().toISOString())}`,
+    stampRightX,
+    qrY + 21,
+    { align: "right" },
+  );
+  doc.text("Tamper-Evident Record", stampRightX, qrY + 24.5, {
+    align: "right",
+  });
 
   doc.setFont("UICSans", "normal");
   doc.setFontSize(6);
@@ -1027,9 +1454,13 @@ function renderOrganizerCertificate(
 /**
  * Create a jsPDF document for the given certificate data
  */
-export async function createCertificatePdf(data: CertificatePdfData): Promise<jsPDF> {
+export async function createCertificatePdf(
+  data: CertificatePdfData,
+): Promise<jsPDF> {
   if (!data.recipientCategory) {
-    throw new Error("Recipient category needs administrator review before generating this certificate.");
+    throw new Error(
+      "Recipient category needs administrator review before generating this certificate.",
+    );
   }
 
   const doc = new jsPDF({
@@ -1040,19 +1471,46 @@ export async function createCertificatePdf(data: CertificatePdfData): Promise<js
   await registerCertificateFonts(doc);
 
   // Load both official transparent signature PNG assets
-  const signer1Path = data.signerSignatureUrl || DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.signaturePath;
-  const signer1Name = data.signerName || DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.printedName;
-  const signer1Designation = data.signerDesignation || DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.designation;
-  const sig1DataUrl = await loadCertificateSignatureDataUrl(signer1Path, "Faculty Coordinator");
+  const signer1Path =
+    data.signerSignatureUrl ||
+    DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.signaturePath;
+  const signer1Name =
+    data.signerName ||
+    DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.printedName;
+  const signer1Designation =
+    data.signerDesignation ||
+    DEFAULT_CERTIFICATE_SIGNATORIES.facultyCoordinator.designation;
+  const sig1DataUrl = await loadCertificateSignatureDataUrl(
+    signer1Path,
+    "Faculty Coordinator",
+  );
 
-  const signer2Path = data.signer2SignatureUrl || DEFAULT_CERTIFICATE_SIGNATORIES.president.signaturePath;
-  const signer2Name = data.signer2Name || DEFAULT_CERTIFICATE_SIGNATORIES.president.printedName;
-  const signer2Designation = data.signer2Designation || DEFAULT_CERTIFICATE_SIGNATORIES.president.designation;
-  const sig2DataUrl = await loadCertificateSignatureDataUrl(signer2Path, "President");
+  const signer2Path =
+    data.signer2SignatureUrl ||
+    DEFAULT_CERTIFICATE_SIGNATORIES.president.signaturePath;
+  const signer2Name =
+    data.signer2Name || DEFAULT_CERTIFICATE_SIGNATORIES.president.printedName;
+  const signer2Designation =
+    data.signer2Designation ||
+    DEFAULT_CERTIFICATE_SIGNATORIES.president.designation;
+  const sig2DataUrl = await loadCertificateSignatureDataUrl(
+    signer2Path,
+    "President",
+  );
 
   const signatories: [SignatoryRenderInfo, SignatoryRenderInfo] = [
-    { name: signer1Name, designation: signer1Designation, dataUrl: sig1DataUrl, aspect: pngAspectFromDataUrl(sig1DataUrl) ?? 4 },
-    { name: signer2Name, designation: signer2Designation, dataUrl: sig2DataUrl, aspect: pngAspectFromDataUrl(sig2DataUrl) ?? 4 },
+    {
+      name: signer1Name,
+      designation: signer1Designation,
+      dataUrl: sig1DataUrl,
+      aspect: pngAspectFromDataUrl(sig1DataUrl) ?? 4,
+    },
+    {
+      name: signer2Name,
+      designation: signer2Designation,
+      dataUrl: sig2DataUrl,
+      aspect: pngAspectFromDataUrl(sig2DataUrl) ?? 4,
+    },
   ];
 
   // Scannable QR Code and the three official logos
@@ -1065,11 +1523,17 @@ export async function createCertificatePdf(data: CertificatePdfData): Promise<js
   // Organizer, Volunteer, Core Team, Mentor, Speaker records route to Design 2 (Appreciation / Recognition).
   // Admins can also explicitly specify templateKey ("participant-emerald", "participant-classic", "organizer-prestige", "organizer-forest").
   const family = getCertificateFamily(data.recipientCategory);
-  const explicitParticipant = data.themeKey === "participant-classic" || data.themeKey === "participant-emerald";
-  const explicitOrganizer = data.themeKey === "organizer-forest" || data.themeKey === "organizer-prestige";
+  const explicitParticipant =
+    data.themeKey === "participant-classic" ||
+    data.themeKey === "participant-emerald";
+  const explicitOrganizer =
+    data.themeKey === "organizer-forest" ||
+    data.themeKey === "organizer-prestige";
   const isExplicitAppreciation = Boolean(
-    (data.certificateType && data.certificateType.toLowerCase().includes("appreciation")) ||
-    (data.customTitle && data.customTitle.toLowerCase().includes("appreciation"))
+    (data.certificateType &&
+      data.certificateType.toLowerCase().includes("appreciation")) ||
+      (data.customTitle &&
+        data.customTitle.toLowerCase().includes("appreciation")),
   );
 
   const isParticipantTemplate = explicitParticipant
@@ -1081,9 +1545,23 @@ export async function createCertificatePdf(data: CertificatePdfData): Promise<js
         : family === "participant";
 
   if (isParticipantTemplate) {
-    renderParticipantCertificate(doc, data, signatories, verifyUrl, qrDataUrl, logos);
+    renderParticipantCertificate(
+      doc,
+      data,
+      signatories,
+      verifyUrl,
+      qrDataUrl,
+      logos,
+    );
   } else {
-    renderOrganizerCertificate(doc, data, signatories, verifyUrl, qrDataUrl, logos);
+    renderOrganizerCertificate(
+      doc,
+      data,
+      signatories,
+      verifyUrl,
+      qrDataUrl,
+      logos,
+    );
   }
 
   return doc;
@@ -1092,16 +1570,24 @@ export async function createCertificatePdf(data: CertificatePdfData): Promise<js
 /**
  * Download certificate PDF directly to user's device
  */
-export async function downloadCertificatePdf(data: CertificatePdfData, fileName?: string): Promise<void> {
+export async function downloadCertificatePdf(
+  data: CertificatePdfData,
+  fileName?: string,
+): Promise<void> {
   const doc = await createCertificatePdf(data);
-  const cleanName = (fileName || `${data.certificateNumber || "certificate"}_${data.recipientName || "uic"}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanName = (
+    fileName ||
+    `${data.certificateNumber || "certificate"}_${data.recipientName || "uic"}`
+  ).replace(/[^a-zA-Z0-9_-]/g, "_");
   doc.save(`${cleanName}.pdf`);
 }
 
 /**
  * Return PDF blob (for uploading to storage, preview in iframe, and email attachment)
  */
-export async function getCertificatePdfBlob(data: CertificatePdfData): Promise<Blob> {
+export async function getCertificatePdfBlob(
+  data: CertificatePdfData,
+): Promise<Blob> {
   const doc = await createCertificatePdf(data);
   return doc.output("blob");
 }

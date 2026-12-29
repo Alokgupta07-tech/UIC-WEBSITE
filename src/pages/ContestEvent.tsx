@@ -1,3 +1,4 @@
+import {christmasId} from "@/content/winners";
 import {EventGuide} from "@/components/EventGuide"
 /**
  * Contest Event Page - Main Vibe Coding Contest page
@@ -250,6 +251,7 @@ export default function ContestEvent() {
           </div>
         </div>
 
+        {event.id===christmasId && <a className="my-5 block rounded-xl bg-primary px-5 py-4 font-semibold text-primary-foreground no-underline" href="/achievements">Meet the top 5 winners and play their games →</a>}
         <EventGuide event={event} link={externalUrl}/>
         {event.venue && <p className="text-sm text-muted-foreground">Venue · {event.venue}</p>}
 

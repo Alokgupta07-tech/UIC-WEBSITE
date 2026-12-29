@@ -1,3 +1,4 @@
+import { winners, christmasId } from "@/content/winners";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connected, supabase } from "@/integrations/supabase/client";
 
@@ -21,12 +22,18 @@ export interface Achievement extends AchievementInput {
 }
 
 export async function listAchievements(publishedOnly = true): Promise<Achievement[]> {
-  if (!connected) return [];
+  if (!connected) return publishedOnly ? winners : [];
   let q = db.from("achievements").select("*, events(title)").order("event_id").order("rank", { nullsFirst: false });
   if (publishedOnly) q = q.eq("published", true);
   const { data, error } = await q;
   if (error) throw error;
-  return data as Achievement[];
+  const rows = data as Achievement[];
+  if (!publishedOnly) return rows;
+  const results = rows.filter(row=>row.event_id===christmasId);
+  // Published admin entries replace the matching bundled place.
+  return [...winners.filter(w=>!results.some(r=>r.rank===w.rank || r.live_url===w.live_url)), ...results]
+    .sort((a,b)=>(a.rank??99)-(b.rank??99))
+    .concat(rows.filter(row=>row.event_id!==christmasId));
 }
 
 export async function saveAchievement(input: Partial<AchievementInput>, id?: string) {

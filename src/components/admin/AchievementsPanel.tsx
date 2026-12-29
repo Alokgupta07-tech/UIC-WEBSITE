@@ -1,3 +1,4 @@
+import {winners,christmasId} from "@/content/winners";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ export function AchievementsPanel() {
 
   return (
     <div className="space-y-6">
+      <details className="rounded-lg border p-4"><summary className="cursor-pointer font-semibold">Coding in Christmas · published results</summary><p className="my-3 text-sm">Select a game to edit its listing. Publishing replaces the original for that rank. Unpublishing the edit restores the original.</p><div className="flex flex-wrap gap-2">{winners.map(w=><Button key={w.id} variant="outline" size="sm" onClick={()=>{const row=list.data?.find(a=>a.event_id===christmasId && a.rank===w.rank && a.published);const {id:rowId,events:_events,...input}=row??w;setForm(input);setId(row?rowId:undefined)}}>#{w.rank} {(list.data?.find(a=>a.event_id===christmasId && a.rank===w.rank && a.published)??w).student_name}</Button>)}</div></details>
       <form className="grid gap-3 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run.mutate(async () => { await saveAchievement(form, id); reset(); }); }}>
         <select aria-label="Event" required className={select} value={form.event_id} onChange={(e) => setForm({ ...form, event_id: e.target.value })}>
           <option value="">Choose an event</option>

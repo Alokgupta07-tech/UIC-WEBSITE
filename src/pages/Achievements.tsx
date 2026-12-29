@@ -19,8 +19,8 @@ const Achievements = () => {
         <meta name="description" content="Projects and games built by students in Unstop Igniters Club events at SRM University-AP." />
       </Helmet>
       <div className="container mx-auto px-4 py-12">
-        <h1 className="text-4xl font-bold md:text-5xl">See what our students built</h1>
-        <p className="mt-3 max-w-xl text-muted-foreground">Open their games and projects, and meet the people who made them.</p>
+        <h1 className="text-4xl font-bold md:text-5xl">Winners &amp; projects</h1>
+        <p className="mt-3 max-w-xl text-muted-foreground">Meet the winners and play their games.</p>
         <Link to="/certified-students" className="mt-2 inline-block text-primary underline">Browse certified students</Link>
         {events.length > 1 && (
           <div className="mt-8 flex flex-wrap gap-2">
@@ -33,7 +33,7 @@ const Achievements = () => {
         {isError && <p className="mt-10" role="alert">Achievements could not be loaded. Please refresh the page.</p>}
         {!isLoading && !isError && !data.length && <p className="mt-10 rounded-lg border border-dashed p-8 text-center">Results have not been published yet. Check back soon.</p>}
         {shown.map(([id, title]) => (
-          <section key={id} className="mt-12">
+          <section id={id} key={id} className="mt-12">
             <h2 className="mb-6 text-2xl font-bold">{title}</h2>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {data.filter((a) => a.event_id === id).map((a) => <ProjectCard key={a.id} item={a} />)}

@@ -10,8 +10,8 @@ export function FeaturedProjects() {
   if (!featured.length) return null;
   return (
     <section className="container mx-auto px-4 py-16">
-      <h2 className="text-3xl font-bold">Built by UIC students</h2>
-      <p className="mb-8 mt-2 text-muted-foreground">Explore projects created by our student community.</p>
+      <h2 className="text-3xl font-bold">Winning projects</h2>
+      <p className="mb-8 mt-2 text-muted-foreground">Meet the creators and try their projects.</p>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {featured.map((a) => <ProjectCard key={a.id} item={a} />)}
       </div>

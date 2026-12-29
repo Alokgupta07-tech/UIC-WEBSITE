@@ -1,3 +1,4 @@
+import {christmasId} from "@/content/winners";
 import { EventGuide } from "@/components/EventGuide";
 import { unstopKey } from "@/content/registration";
 import Art from "@/components/Art";
@@ -218,7 +219,8 @@ const EventDetail = () => {
                       <p>{event.description}</p>
                     </>
                   )}
-                  <EventGuide event={event} link={registrationLink} />
+                  {event.id===christmasId && <a className="my-5 block rounded-xl bg-primary px-5 py-4 font-semibold text-primary-foreground no-underline" href="/achievements">Meet the top 5 winners and play their games →</a>}
+        <EventGuide event={event} link={registrationLink} />
                   <p>{style.schedule}</p>
                   {style.faq.map((f) => (
                     <details className="mt-4" key={f.question}>

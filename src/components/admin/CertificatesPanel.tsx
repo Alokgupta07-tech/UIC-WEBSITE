@@ -1,3 +1,5 @@
+import {listAchievements} from "@/services/achievements";
+import {WINNER_PLACES} from "@/lib/certificateRoles";
 import {WinnerBoard} from "./certificates/WinnerBoard";
 import {winnerPlace,winnerConflict} from "@/lib/certificateRoles";
 import { useMemo, useState } from "react";
@@ -268,10 +270,13 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
   };
   const rank = winnerPlace(form.role_id);
   const conflict=winnerConflict(certificates??[],form.role,form.recipient_category);
+  const {data:results=[]}=useQuery({queryKey:["achievements"],queryFn:()=>listAchievements(),enabled:!!selectedEvent});
   const handleRoleSelect = (roleId: string) => {
     const preset = findRolePreset(roleId);
     if (!preset) return;
 
+    const position=WINNER_PLACES.findIndex(place=>place.id===roleId)+1;
+    const matches=results.filter(row=>row.event_id===eventId && row.rank===position);
     const eventName = selectedEvent?.title || "Unstop Igniters Club Event";
     const blurb = renderContributionBlurb(preset.contributionTemplate, {
       eventTitle: eventName,
@@ -287,6 +292,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
 
     setForm((prev) => ({
       ...prev,
+      ...(position && prev.role_id!==roleId ? {recipient_name:matches.length===1?matches[0].student_name:"",recipient_email:""}:{}),
       role_id: preset.id,
       recipient_category: category,
       role: preset.name,

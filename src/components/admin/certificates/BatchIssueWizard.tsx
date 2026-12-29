@@ -275,7 +275,7 @@ export function BatchIssueWizard({
         continue;
       }
 
-      const rolePreset = r.role ? findRolePreset(r.role) : undefined;
+      const rolePreset = r.role ? winnerPlace(r.role) || findRolePreset(r.role) : undefined;
       const category = r.recipientCategory || (rolePreset ? getDefaultRecipientCategory(rolePreset.id) : "participant");
       const isParticipant = category === "participant" || category === "winner";
       const themeKey = isParticipant ? "participant-emerald" : "organizer-forest";
