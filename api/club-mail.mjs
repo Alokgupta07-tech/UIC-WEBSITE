@@ -178,12 +178,38 @@ export default async function handler(req, res) {
       (response.ok && !result.id)
     )
       return fail(502, uncertain);
+    const reason =
+      result?.error?.details?.find?.((item) => item?.reason)?.reason ||
+      result?.error?.errors?.[0]?.reason ||
+      result?.error?.status;
+    const hints = new Map([
+      [
+        "SERVICE_DISABLED",
+        "Enable Gmail API in project 531534231222 and allow a few minutes for activation.",
+      ],
+      [
+        "accessNotConfigured",
+        "Check Gmail API activation in project 531534231222.",
+      ],
+      ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "Reconnect Gmail and allow sending."],
+      ["insufficientPermissions", "Reconnect Gmail and allow sending."],
+      ["domainPolicy", "Ask Workspace IT to check Gmail API restrictions."],
+      ["dailyLimitExceeded", "Wait for the daily sending quota to reset."],
+      ["userRateLimitExceeded", "Wait before sending again."],
+    ]);
+    const diagnostic =
+      typeof reason === "string" && /^[A-Za-z_]{2,64}$/.test(reason)
+        ? " / " + reason
+        : "";
     const error = response.ok
       ? null
       : gmail
         ? "Gmail rejected the message (" +
           response.status +
-          "). Check Gmail API access, consent and sending limits."
+          diagnostic +
+          "). " +
+          (hints.get(reason) ||
+            "Check Gmail API access, consent and sending limits.")
         : "Resend rejected this message (" +
           response.status +
           "). Check the verified domain, API key and sending limits.";
