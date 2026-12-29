@@ -1,3 +1,4 @@
+import { gmailHeaders } from "@/lib/gmail";
 import {manual} from "@/lib/clubMail.mjs";
 import {syncDirectory} from "./awardDirectory";
 // Supabase query helpers for certificates.
@@ -948,7 +949,7 @@ export async function sendCertificateEmail(
 
     const {data:{session}}=await supabase.auth.getSession();
     if(!session)throw Error("Sign in again.");
-    const response=await fetch("/api/club-mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({
+    const response=await fetch("/api/club-mail",{method:"POST",headers:{...gmailHeaders(),"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({
       id:certificate.id,number:certificate.certificateNumber,recipient:certificate.recipientEmail,name:certificate.recipientName,event:certificate.eventTitle,role:certificate.role??null,pdf:pdfBase64,test:testRecipientEmail,note:options.note,project:options.project
     })});
     const data=await response.json();

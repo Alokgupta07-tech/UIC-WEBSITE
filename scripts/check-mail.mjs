@@ -38,3 +38,25 @@ assert.equal(await send(c),409)
 assert.deepEqual(messages.map(m=>m.to),[[sender],[c.recipient]])
 assert.equal(messages[1].attachments[0].content,c.pdf)
 console.log("Mock send, attachment, role, recipient and duplicate checks passed")
+let email="wrong@example.org", sent=[]
+const mock=globalThis.fetch
+globalThis.fetch=async(url,options)=>{
+ if(String(url).includes("openidconnect.googleapis.com"))return Response.json({email,email_verified:true})
+ if(String(url).includes("gmail.googleapis.com")){
+ sent.push(Buffer.from(JSON.parse(options.body).raw,"base64url").toString())
+ return Response.json({id:"gmail-test"})
+ }
+ return mock(url,options)
+}
+delete process.env.RESEND_API_KEY
+async function gmailTest(){
+ let code=200
+ await handler({method:"POST",headers:{authorization:"Bearer mock","x-club-gmail":"mock"},body:{...c,test:sender}},{setHeader(){},status(n){code=n;return this},json(){}})
+ return code
+}
+assert.equal(await gmailTest(),403)
+email=sender
+assert.equal(await gmailTest(),200)
+assert.equal(sent.length,1)
+assert(sent[0].includes("To: "+sender+"\r\n")&&sent[0].includes(c.pdf)&&sent[0].includes(c.number+".pdf"))
+console.log("Gmail mock passed")

@@ -1,4 +1,11 @@
-import { useRef, useState } from "react";
+import {
+  connect,
+  disconnect,
+  gmailExpiry,
+  loadGoogle,
+  gmailHeaders,
+} from "@/lib/gmail";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +46,24 @@ export function ClubMail({
     },
     retry: false,
   });
+  const [until, setUntil] = useState(() => gmailExpiry());
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    loadGoogle()
+      .then(() => setLoaded(true))
+      .catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (until) {
+      const timer = setTimeout(() => {
+        disconnect();
+        setUntil(0);
+      }, until - Date.now());
+      return () => clearTimeout(timer);
+    }
+  }, [until]);
+  const connected = config.data || !!gmailHeaders()["X-Club-Gmail"];
   const all = eventId
     ? certificates.filter(
         (c) =>
@@ -49,7 +74,9 @@ export function ClubMail({
   const ready = all.filter(
     (c) => eligible(c) && !sent.has(c.id) && c.eventTitle,
   );
-  const previews = ready.length ? ready : all.filter(c=>c.status==="issued" && c.eventTitle);
+  const previews = ready.length
+    ? ready
+    : all.filter((c) => c.status === "issued" && c.eventTitle);
   const current = previews.find((c) => c.id === focus) || previews[0];
   const project = (c: Certificate) =>
     results.find(
@@ -72,7 +99,7 @@ export function ClubMail({
       note: notes[current.id] || "",
     });
   async function send(test: boolean) {
-    if (busy || !current || !config.data || (!test && !ready.length)) return;
+    if (busy || !current || !connected || (!test && !ready.length)) return;
     setBusy(true);
     stop.current = false;
     setReport([]);
@@ -117,14 +144,39 @@ export function ClubMail({
       <p className="text-sm">
         From {sender} · One private message and signed PDF per certificate
       </p>
-      {!config.isLoading && !config.data && (
-        <div className="rounded-xl bg-amber-500/10 p-4 text-sm" role="status">
-          {config.isError
-            ? "Unable to check the sender."
-            : "Setup required. Verify srmap.edu.in in Resend, add RESEND_API_KEY to the Vercel production environment and redeploy."}{" "}
-          Sending is disabled.
-        </div>
-      )}
+      <div
+        className="rounded-xl bg-primary/5 p-4 text-sm space-y-2"
+        role="status"
+      >
+        <p>
+          {until
+            ? "Gmail connected until " + new Date(until).toLocaleTimeString()
+            : config.data
+              ? "Server sender configured."
+              : "Connect the club Google account for this session. Allow sending, then use Test to club before sending the batch."}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !loaded}
+          onClick={async () => {
+            setError("");
+            if (until) {
+              disconnect();
+              setUntil(0);
+              return;
+            }
+            try {
+              setUntil(await connect());
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        >
+          {until ? "Disconnect Gmail" : "Connect Gmail"}
+        </Button>
+        {error && <p role="alert">{error}</p>}
+      </div>
       <div className="flex flex-wrap gap-3">
         <select
           aria-label="Email event"
@@ -205,13 +257,13 @@ export function ClubMail({
             <div className="flex gap-2 flex-wrap">
               <Button
                 variant="outline"
-                disabled={busy || !config.data}
+                disabled={busy || !connected}
                 onClick={() => send(true)}
               >
                 Test to club
               </Button>
               <Button
-                disabled={busy || !config.data || !ready.length}
+                disabled={busy || !connected || !ready.length}
                 onClick={() => send(false)}
               >
                 <Send size={15} className="mr-2" />

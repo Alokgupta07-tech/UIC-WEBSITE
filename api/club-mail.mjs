@@ -1,3 +1,4 @@
+import { gmailMessage } from "../src/lib/gmailMessage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { compose, manual, sender, eligible } from "../src/lib/clubMail.mjs";
 export default async function handler(req, res) {
@@ -8,7 +9,8 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return fail(405, "POST required");
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) return fail(401, "Sign in again.");
-  if (!key) return fail(503, "Add RESEND_API_KEY in Vercel and redeploy.");
+  const gmail = req.headers["x-club-gmail"];
+  if (!key && !gmail) return fail(503, "Connect Gmail in Personalized email.");
   const db = createClient(
     process.env.VITE_SUPABASE_URL,
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -82,6 +84,22 @@ export default async function handler(req, res) {
       409,
       manual(number) ? "Already emailed manually." : "Invalid recipient.",
     );
+  const googleHeaders = {
+    Authorization: "Bearer " + gmail,
+    "Content-Type": "application/json",
+  };
+  if (gmail) {
+    try {
+      const info = await fetch(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        { headers: googleHeaders, signal: AbortSignal.timeout(7000) },
+      ).then((r) => r.json());
+      if (info.email !== sender || !info.email_verified)
+        return fail(403, "Reconnect the club Gmail account.");
+    } catch {
+      return fail(503, "Cannot check Gmail. Try again.");
+    }
+  }
   const mail = compose({
     name,
     event,
@@ -93,6 +111,19 @@ export default async function handler(req, res) {
     note,
     project,
   });
+  let raw;
+  if (gmail) {
+    try {
+      raw = gmailMessage(
+        { ...mail, subject: (test ? "[Test] " : "") + mail.subject },
+        test || recipient,
+        number,
+        pdf,
+      );
+    } catch {
+      return fail(400, "Invalid attachment or address.");
+    }
+  }
   if (!test) {
     const { data, error } = await db
       .from("certificates")
@@ -109,26 +140,36 @@ export default async function handler(req, res) {
       );
   }
   const uncertain =
-    "Check the Resend activity log before retrying. Delivery status is unknown.";
+    "Check Gmail Sent or the provider log before retrying. Delivery status is unknown.";
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + key,
-        "Idempotency-Key": test
-          ? "test-" + crypto.randomUUID()
-          : "uic-cert-" + id,
-      },
-      body: JSON.stringify({
-        ...mail,
-        subject: (test ? "[Test] " : "") + mail.subject,
-        from: "Team Unstop Igniters Club <" + sender + ">",
-        to: [test || recipient],
-        attachments: [{ filename: number + ".pdf", content: pdf }],
-      }),
-      signal: AbortSignal.timeout(18000),
-    });
+    const response = gmail
+      ? await fetch(
+          "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+          {
+            method: "POST",
+            headers: googleHeaders,
+            body: JSON.stringify({ raw }),
+            signal: AbortSignal.timeout(18000),
+          },
+        )
+      : await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + key,
+            "Idempotency-Key": test
+              ? "test-" + crypto.randomUUID()
+              : "uic-cert-" + id,
+          },
+          body: JSON.stringify({
+            ...mail,
+            subject: (test ? "[Test] " : "") + mail.subject,
+            from: "Team Unstop Igniters Club <" + sender + ">",
+            to: [test || recipient],
+            attachments: [{ filename: number + ".pdf", content: pdf }],
+          }),
+          signal: AbortSignal.timeout(18000),
+        });
     const result = await response.json();
     if (
       response.status >= 500 ||
@@ -139,9 +180,13 @@ export default async function handler(req, res) {
       return fail(502, uncertain);
     const error = response.ok
       ? null
-      : "Resend rejected this message (" +
-        response.status +
-        "). Check the verified domain, API key and sending limits.";
+      : gmail
+        ? "Gmail rejected the message (" +
+          response.status +
+          "). Check Gmail API access, consent and sending limits."
+        : "Resend rejected this message (" +
+          response.status +
+          "). Check the verified domain, API key and sending limits.";
     if (!test) {
       const update = await db
         .from("certificates")
