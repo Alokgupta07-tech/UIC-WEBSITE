@@ -1,0 +1,7 @@
+.fixture/
+visual-results/
+node_modules/
+dist/
+.planning/
+.env*
+.git/

@@ -1,6 +1,8 @@
+import { unstopKey, christmas, christmasRounds } from "@/content/registration";
+import { safeUrl, club, config, localEvents } from "@/content";
 // Supabase query helpers for events.
 // All reads here are subject to RLS (public sees only published).
-import { supabase } from "@/integrations/supabase/client";
+import { connected, supabase } from "@/integrations/supabase/client";
 import type { ClubEvent, EventStatus } from "@/types";
 import type { ContestStatus } from "@/types";
 import { isMissingTableError } from "@/services/supabaseErrors";
@@ -46,29 +48,54 @@ type EventRow = {
 const selectWithCategory = "*, event_categories:category_id(id, name, color)";
 
 function mapEvent(row: EventRow): ClubEvent {
+  const unstop =
+    [
+      row.unstop_registration_link,
+      row.external_registration_url,
+      row.meeting_link,
+    ]
+      .map(normalizeHttpUrl)
+      .find((link) => unstopKey(link)) ?? null;
+  const holiday = christmas(unstopKey(unstop));
+  const start = holiday ? christmasRounds[0].start : row.event_date;
+  const end = holiday
+    ? christmasRounds[1].end
+    : Date.parse(row.end_date) >= Date.parse(start)
+      ? row.end_date
+      : null;
   return {
     id: row.id,
-    title: row.title,
+    slug: config(row.id)?.slug || row.id,
+    featured: config(row.id)?.featured ?? false,
+    title: holiday ? "Coding in Christmas" : row.title,
     description: row.description,
     shortDescription: row.short_description,
-    bannerImage: row.image_url ?? null,
-    eventDate: row.event_date,
-    endDate: row.end_date,
+    bannerImage:
+      config(row.id)?.design.card ||
+      safeUrl(row.image_url) ||
+      config(row.id)?.image ||
+      "/images/generated/event.svg",
+    eventDate: start,
+    endDate: end,
     venue: row.venue,
     location: row.location,
     isOnline: row.is_online,
     meetingLink: normalizeHttpUrl(row.meeting_link),
     maxParticipants: row.max_participants,
-    registrationDeadline: row.registration_deadline,
+    registrationDeadline: holiday
+      ? "2026-12-26T12:00:32+05:30"
+      : row.registration_deadline,
     isPublished: row.is_published,
-    isUpcoming: row.is_published ? !isPast(new Date(row.event_date)) : false,
+    isUpcoming: row.is_published ? !isPast(new Date(end || start)) : false,
     status: row.is_published ? "published" : "draft",
-    unstopRegistrationLink: normalizeHttpUrl(row.unstop_registration_link) ?? normalizeHttpUrl(row.meeting_link),
+    unstopRegistrationLink: unstop,
     category: row.event_categories
       ? {
           id: row.event_categories.id,
-          name: row.event_categories.name,
-          color: row.event_categories.color,
+          name: row.event_categories.name?.trim() || "Other",
+          color: /^#[a-f0-9]{6}$/i.test(row.event_categories.color || "")
+            ? row.event_categories.color
+            : null,
         }
       : null,
     createdAt: row.created_at,
@@ -88,19 +115,36 @@ function mapEvent(row: EventRow): ClubEvent {
   };
 }
 
+const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+function mergeListings(remote: ClubEvent[]) {
+  const keys = new Set(remote.map((e) => e.title.trim().toLowerCase()));
+  const archive = localEvents().filter(
+    (e) => !uuid.test(e.id) && !keys.has(e.title.toLowerCase()),
+  );
+  return [...remote, ...archive].sort(
+    (a, b) => Date.parse(a.eventDate) - Date.parse(b.eventDate),
+  );
+}
 export async function getPublishedEvents(): Promise<ClubEvent[]> {
+  if (!connected) return localEvents();
   try {
     const { data, error } = await supabase
       .from("events")
       .select(selectWithCategory)
       .eq("is_published", true)
-      .order("event_date", { ascending: false });
+      .order("event_date", { ascending: true });
 
     if (error) {
-      if (isMissingTableError(error)) return [];
+      if (isMissingTableError(error)) return mergeListings([]);
       throw error;
     }
-    return (data as unknown as EventRow[]).map(mapEvent);
+    return mergeListings(
+      (data as unknown as EventRow[])
+        .filter(
+          (r) => r.title?.trim() && Number.isFinite(Date.parse(r.event_date)),
+        )
+        .map(mapEvent),
+    );
   } catch (error) {
     console.error("Error:", JSON.stringify(error));
     throw error;
@@ -116,18 +160,28 @@ export function getEventById(id: string): Promise<ClubEvent | null> {
 }
 
 export async function getEvent(id: string): Promise<ClubEvent | null> {
+  id = club.events.find((e) => e.slug === id)?.id || id;
+  if (!connected || !uuid.test(id))
+    return localEvents().find((e) => e.id === id) ?? null;
+
   try {
     const { data, error } = await supabase
       .from("events")
       .select(selectWithCategory)
       .eq("id", id)
+      .eq("is_published", true)
       .maybeSingle();
 
     if (error) {
       if (isMissingTableError(error)) return null;
       throw error;
     }
-    if (!data) return null;
+    if (
+      !data ||
+      !data.title?.trim() ||
+      !Number.isFinite(Date.parse(data.event_date))
+    )
+      return null;
     return mapEvent(data as unknown as EventRow);
   } catch (error) {
     console.error("Error:", JSON.stringify(error));
@@ -141,7 +195,7 @@ export async function getAllEventsAdmin(): Promise<ClubEvent[]> {
     const { data, error } = await supabase
       .from("events")
       .select(selectWithCategory)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: true });
 
     if (error) {
       if (isMissingTableError(error)) return [];
@@ -226,25 +280,37 @@ export async function updateEvent(id: string, input: Partial<EventInput>) {
     };
 
     if (input.title !== undefined) safeInput.title = input.title;
-    if (input.description !== undefined) safeInput.description = input.description;
-    if (input.short_description !== undefined) safeInput.short_description = input.short_description;
-    if (input.category_id !== undefined) safeInput.category_id = input.category_id;
+    if (input.description !== undefined)
+      safeInput.description = input.description;
+    if (input.short_description !== undefined)
+      safeInput.short_description = input.short_description;
+    if (input.category_id !== undefined)
+      safeInput.category_id = input.category_id;
     if (input.event_date !== undefined) safeInput.event_date = input.event_date;
     if (input.end_date !== undefined) safeInput.end_date = input.end_date;
     if (input.venue !== undefined) safeInput.venue = input.venue;
     if (input.location !== undefined) safeInput.location = input.location;
     if (input.is_online !== undefined) safeInput.is_online = input.is_online;
-    if (input.meeting_link !== undefined) safeInput.meeting_link = input.meeting_link;
+    if (input.meeting_link !== undefined)
+      safeInput.meeting_link = input.meeting_link;
     if (input.image_url !== undefined) safeInput.image_url = input.image_url;
-    if (input.max_participants !== undefined) safeInput.max_participants = input.max_participants;
-    if (input.registration_deadline !== undefined) safeInput.registration_deadline = input.registration_deadline;
+    if (input.max_participants !== undefined)
+      safeInput.max_participants = input.max_participants;
+    if (input.registration_deadline !== undefined)
+      safeInput.registration_deadline = input.registration_deadline;
     if (input.event_type !== undefined) safeInput.event_type = input.event_type;
-    if (input.contest_status !== undefined) safeInput.contest_status = input.contest_status;
-    if (input.is_submissions_open !== undefined) safeInput.is_submissions_open = input.is_submissions_open;
-    if (input.is_ratings_open !== undefined) safeInput.is_ratings_open = input.is_ratings_open;
-    if (input.is_leaderboard_published !== undefined) safeInput.is_leaderboard_published = input.is_leaderboard_published;
-    if (input.unstop_registration_link !== undefined) safeInput.unstop_registration_link = input.unstop_registration_link;
-    if (input.banner_image !== undefined) safeInput.banner_image = input.banner_image;
+    if (input.contest_status !== undefined)
+      safeInput.contest_status = input.contest_status;
+    if (input.is_submissions_open !== undefined)
+      safeInput.is_submissions_open = input.is_submissions_open;
+    if (input.is_ratings_open !== undefined)
+      safeInput.is_ratings_open = input.is_ratings_open;
+    if (input.is_leaderboard_published !== undefined)
+      safeInput.is_leaderboard_published = input.is_leaderboard_published;
+    if (input.unstop_registration_link !== undefined)
+      safeInput.unstop_registration_link = input.unstop_registration_link;
+    if (input.banner_image !== undefined)
+      safeInput.banner_image = input.banner_image;
     if (input.status !== undefined) safeInput.status = input.status;
 
     const { data, error } = await supabase

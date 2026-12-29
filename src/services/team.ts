@@ -1,4 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
+import { safeUrl } from "@/content";
+import { connected, supabase } from "@/integrations/supabase/client";
 import type { TeamMember } from "@/types";
 import { isMissingTableError } from "@/services/supabaseErrors";
 
@@ -25,10 +26,10 @@ function mapMember(row: TeamRow): TeamMember {
     role: row.role,
     department: row.department,
     bio: row.bio,
-    avatarUrl: row.avatar_url,
-    linkedinUrl: row.linkedin_url,
-    githubUrl: row.github_url,
-    unstopProfileUrl: row.unstop_profile_url,
+    avatarUrl: safeUrl(row.avatar_url),
+    linkedinUrl: safeUrl(row.linkedin_url),
+    githubUrl: safeUrl(row.github_url),
+    unstopProfileUrl: safeUrl(row.unstop_profile_url),
     skills: row.skills,
     isActive: row.is_active,
     isVerified: row.is_verified,
@@ -37,6 +38,7 @@ function mapMember(row: TeamRow): TeamMember {
 }
 
 export async function getActiveTeam(): Promise<TeamMember[]> {
+  if (!connected) return [];
   try {
     const { data, error } = await supabase
       .from("team_members")
@@ -48,7 +50,16 @@ export async function getActiveTeam(): Promise<TeamMember[]> {
       if (isMissingTableError(error)) return [];
       throw error;
     }
-    return (data as unknown as TeamRow[]).map(mapMember);
+    return (data as unknown as TeamRow[])
+      .filter(
+        (r) =>
+          r.id &&
+          /^[\p{L} .’'-]{2,}$/u.test(r.name?.trim() || "") &&
+          r.role?.trim() &&
+          !/fcmadssx/i.test([r.name, r.role, r.department, r.bio].join(" ")) &&
+          !r.role.includes(";"),
+      )
+      .map(mapMember);
   } catch (error) {
     console.error("Error:", JSON.stringify(error));
     throw error;
@@ -129,13 +140,17 @@ export async function updateTeamMember(id: string, input: Partial<TeamInput>) {
     if (input.department !== undefined) safeInput.department = input.department;
     if (input.bio !== undefined) safeInput.bio = input.bio;
     if (input.avatar_url !== undefined) safeInput.avatar_url = input.avatar_url;
-    if (input.linkedin_url !== undefined) safeInput.linkedin_url = input.linkedin_url;
+    if (input.linkedin_url !== undefined)
+      safeInput.linkedin_url = input.linkedin_url;
     if (input.github_url !== undefined) safeInput.github_url = input.github_url;
-    if (input.unstop_profile_url !== undefined) safeInput.unstop_profile_url = input.unstop_profile_url;
+    if (input.unstop_profile_url !== undefined)
+      safeInput.unstop_profile_url = input.unstop_profile_url;
     if (input.skills !== undefined) safeInput.skills = input.skills;
     if (input.is_active !== undefined) safeInput.is_active = input.is_active;
-    if (input.is_verified !== undefined) safeInput.is_verified = input.is_verified;
-    if (input.display_order !== undefined) safeInput.display_order = input.display_order;
+    if (input.is_verified !== undefined)
+      safeInput.is_verified = input.is_verified;
+    if (input.display_order !== undefined)
+      safeInput.display_order = input.display_order;
 
     const { data, error } = await supabase
       .from("team_members")

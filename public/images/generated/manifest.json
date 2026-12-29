@@ -1,0 +1,50 @@
+{
+  "hero.svg": {
+    "subject": "hero.svg",
+    "generated": true
+  },
+  "certificate.svg": {
+    "subject": "certificate.svg",
+    "generated": true
+  },
+  "event.svg": {
+    "subject": "event",
+    "generated": true
+  },
+  "event-orientation-2025.svg": {
+    "subject": "Networking Unstop Igniters Club Orientation 2025",
+    "generated": true
+  },
+  "event-build-unstop-2k26.svg": {
+    "subject": "Hackathon Build Unstop 2k26",
+    "generated": true
+  },
+  "resource.svg": {
+    "subject": "resource",
+    "generated": true
+  },
+  "resource-jobs.svg": {
+    "subject": "resource Unstop Job Portal",
+    "generated": true
+  },
+  "resource-freshers.svg": {
+    "subject": "resource Job-Ready Resources for Freshers",
+    "generated": true
+  },
+  "resource-guides.svg": {
+    "subject": "resource Resource Centre",
+    "generated": true
+  },
+  "resource-resume.svg": {
+    "subject": "resource Resume Makeover Handbook",
+    "generated": true
+  },
+  "gallery.svg": {
+    "subject": "gallery",
+    "generated": true
+  },
+  "social.jpg": {
+    "subject": "social.jpg",
+    "generated": true
+  }
+}

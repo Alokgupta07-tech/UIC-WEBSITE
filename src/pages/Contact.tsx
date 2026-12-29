@@ -16,16 +16,23 @@ import { seoForPath } from "@/features/seo/seoConfig";
 import { SocialLinks } from "@/components/shared/SocialLinks";
 import { Helmet } from "react-helmet-async";
 
+import { contact } from "@/content";
+import { connected } from "@/integrations/supabase/client";
 const contactSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+  name: z.string().trim().min(2, "Name must be at least 2 characters"),
   email: z.string().email("Please enter a valid email"),
-  subject: z.string().min(3, "Subject must be at least 3 characters"),
-  message: z.string().min(10, "Message must be at least 10 characters"),
+  subject: z.string().trim().min(3, "Subject must be at least 3 characters"),
+  message: z.string().trim().min(10, "Message must be at least 10 characters"),
 });
 
 const Contact = () => {
   const { settings } = useSettings();
-  const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -50,6 +57,24 @@ const Contact = () => {
     setErrors({});
     setIsSubmitting(true);
     try {
+      if (!connected) {
+        location.href =
+          "mailto:" +
+          contact +
+          "?subject=" +
+          encodeURIComponent(formData.subject) +
+          "&body=" +
+          encodeURIComponent(
+            formData.message +
+              "\n" +
+              formData.name +
+              " <" +
+              formData.email +
+              ">",
+          );
+        toast.info("Send the draft in your email app or email " + contact);
+        return;
+      }
       await sendMessage(formData);
       setIsSubmitted(true);
       toast.success("Message sent successfully!");
@@ -61,7 +86,7 @@ const Contact = () => {
   };
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: "" });
@@ -102,9 +127,12 @@ const Contact = () => {
               {/* Contact Info */}
               <Reveal>
                 <div>
-                  <h2 className="mb-6 text-2xl font-bold">Contact Information</h2>
+                  <h2 className="mb-6 text-2xl font-bold">
+                    Contact Information
+                  </h2>
                   <p className="mb-8 text-muted-foreground">
-                    Reach out to us for collaborations, queries, or just to say hello!
+                    Reach out to us for collaborations, queries, or just to say
+                    hello!
                   </p>
 
                   <div className="space-y-6">
@@ -114,7 +142,7 @@ const Contact = () => {
                       </div>
                       <div>
                         <h3 className="font-semibold">Email</h3>
-                        <p className="text-muted-foreground">club.igniter@srmap.edu.in</p>
+                        <p className="text-muted-foreground">{contact}</p>
                       </div>
                     </div>
 
@@ -125,7 +153,8 @@ const Contact = () => {
                       <div>
                         <h3 className="font-semibold">Location</h3>
                         <p className="text-muted-foreground">
-                          Student Activity Center<br />
+                          Student Activity Center
+                          <br />
                           SRM University AP, Campus Building
                         </p>
                       </div>
@@ -133,13 +162,15 @@ const Contact = () => {
                   </div>
 
                   {/* Social Links from settings */}
-                  <div className="mt-10">
-                    <h3 className="mb-4 font-semibold">Follow Us</h3>
-                    <SocialLinks
-                      iconOnly={false}
-                      linkClassName="flex items-center gap-2 rounded-lg px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
-                    />
-                  </div>
+                  {(settings.social.instagram || settings.social.linkedin) && (
+                    <div className="mt-10">
+                      <h3 className="mb-4 font-semibold">Follow Us</h3>
+                      <SocialLinks
+                        iconOnly={false}
+                        linkClassName="flex items-center gap-2 rounded-lg px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+                      />
+                    </div>
+                  )}
                 </div>
               </Reveal>
 
@@ -149,7 +180,9 @@ const Contact = () => {
                   {isSubmitted ? (
                     <div className="py-12 text-center">
                       <CheckCircle className="mx-auto mb-4 h-16 w-16 text-success" />
-                      <h3 className="mb-2 text-xl font-semibold">Message Sent!</h3>
+                      <h3 className="mb-2 text-xl font-semibold">
+                        Message Sent!
+                      </h3>
                       <p className="mb-6 text-muted-foreground">
                         Thank you for reaching out. We'll get back to you soon.
                       </p>
@@ -157,7 +190,12 @@ const Contact = () => {
                         variant="outline"
                         onClick={() => {
                           setIsSubmitted(false);
-                          setFormData({ name: "", email: "", subject: "", message: "" });
+                          setFormData({
+                            name: "",
+                            email: "",
+                            subject: "",
+                            message: "",
+                          });
                         }}
                       >
                         Send Another Message
@@ -166,30 +204,106 @@ const Contact = () => {
                   ) : (
                     <form onSubmit={handleSubmit} className="space-y-6">
                       <div style={{ display: "none" }} aria-hidden="true">
-                        <input type="text" name="honeypot" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                        <input
+                          type="text"
+                          name="honeypot"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          value={honeypot}
+                          onChange={(e) => setHoneypot(e.target.value)}
+                        />
                       </div>
                       <div>
                         <Label htmlFor="name">Full Name</Label>
-                        <Input id="name" name="name" value={formData.name} onChange={handleChange} placeholder="Your name" className="mt-1" />
-                        {errors.name && <p className="mt-1 text-sm text-destructive">{errors.name}</p>}
+                        <Input
+                          id="name"
+                          name="name"
+                          value={formData.name}
+                          onChange={handleChange}
+                          placeholder="Your name"
+                          className="mt-1"
+                        />
+                        {errors.name && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-sm text-destructive"
+                          >
+                            {errors.name}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <Label htmlFor="email">Email Address</Label>
-                        <Input id="email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="your@email.com" className="mt-1" />
-                        {errors.email && <p className="mt-1 text-sm text-destructive">{errors.email}</p>}
+                        <Input
+                          id="email"
+                          name="email"
+                          type="email"
+                          value={formData.email}
+                          onChange={handleChange}
+                          placeholder="your@email.com"
+                          className="mt-1"
+                        />
+                        {errors.email && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-sm text-destructive"
+                          >
+                            {errors.email}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <Label htmlFor="subject">Subject</Label>
-                        <Input id="subject" name="subject" value={formData.subject} onChange={handleChange} placeholder="What's this about?" className="mt-1" />
-                        {errors.subject && <p className="mt-1 text-sm text-destructive">{errors.subject}</p>}
+                        <Input
+                          id="subject"
+                          name="subject"
+                          value={formData.subject}
+                          onChange={handleChange}
+                          placeholder="What's this about?"
+                          className="mt-1"
+                        />
+                        {errors.subject && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-sm text-destructive"
+                          >
+                            {errors.subject}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <Label htmlFor="message">Message</Label>
-                        <Textarea id="message" name="message" value={formData.message} onChange={handleChange} placeholder="Tell us more..." rows={5} className="mt-1" />
-                        {errors.message && <p className="mt-1 text-sm text-destructive">{errors.message}</p>}
+                        <Textarea
+                          id="message"
+                          name="message"
+                          value={formData.message}
+                          onChange={handleChange}
+                          placeholder="Tell us more..."
+                          rows={5}
+                          className="mt-1"
+                        />
+                        {errors.message && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-sm text-destructive"
+                          >
+                            {errors.message}
+                          </p>
+                        )}
                       </div>
-                      <Button type="submit" className="w-full gap-2 bg-gradient-to-r from-primary to-secondary" disabled={isSubmitting}>
-                        {isSubmitting ? "Sending..." : <><Send className="h-4 w-4" />Send Message</>}
+                      <Button
+                        type="submit"
+                        className="w-full gap-2 bg-gradient-to-r from-primary to-secondary"
+                        disabled={isSubmitting}
+                      >
+                        {isSubmitting ? (
+                          "Sending..."
+                        ) : (
+                          <>
+                            <Send className="h-4 w-4" />
+                            {connected ? "Send Message" : "Open email draft"}
+                          </>
+                        )}
                       </Button>
                     </form>
                   )}

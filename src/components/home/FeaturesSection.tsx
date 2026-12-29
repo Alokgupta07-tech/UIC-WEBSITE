@@ -30,7 +30,7 @@ const features = [
   {
     icon: Globe,
     title: "Global Exposure",
-    description: "Get visibility on Unstop's platform with 15M+ students and 3000+ companies.",
+    description: "Share your work and discover opportunities beyond campus.",
   },
 ];
 

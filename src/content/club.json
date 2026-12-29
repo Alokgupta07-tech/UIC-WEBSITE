@@ -1,0 +1,66 @@
+{
+  "resources": [
+    {
+      "id": "jobs",
+      "title": "Unstop Job Portal",
+      "description": "Access premium job and internship opportunities from top companies actively hiring.",
+      "link": "https://unstop.com/jobs"
+    },
+    {
+      "id": "freshers",
+      "title": "Job-Ready Resources for Freshers",
+      "description": "Curated guides, interview questions, and prep materials specifically for graduating students.",
+      "link": "https://unstop.com/resources"
+    },
+    {
+      "id": "guides",
+      "title": "Resource Centre",
+      "description": "Comprehensive guides on various tech stacks, business concepts, and industry trends.",
+      "link": "https://unstop.com/blog"
+    },
+    {
+      "id": "resume",
+      "title": "Resume Makeover Handbook",
+      "description": "Actionable tips, ATS-friendly templates, and examples to make your resume stand out.",
+      "link": "https://unstop.com/resume-builder"
+    }
+  ],
+  "events": [
+    {
+      "id": "orientation-2025",
+      "slug": "orientation-2025",
+      "title": "Unstop Igniters Club Orientation 2025",
+      "category": "Networking",
+      "start": "2025-10-15T10:00:00Z",
+      "end": null,
+      "location": "Main Auditorium",
+      "description": "An introduction to the club, upcoming events and ways for new members to get involved.",
+      "registration": null,
+      "featured": false,
+      "status": "published",
+      "design": {
+        "accent": "blue",
+        "layout": "compact"
+      }
+    },
+    {
+      "id": "build-unstop-2k26",
+      "slug": "build-unstop-2k26",
+      "title": "Build Unstop 2k26",
+      "category": "Hackathon",
+      "start": "2026-04-20T09:00:00Z",
+      "end": null,
+      "location": "Campus Ground",
+      "description": "A team buildathon focused on developing practical solutions to real-world problems.",
+      "registration": null,
+      "featured": false,
+      "status": "published",
+      "design": {
+        "accent": "purple",
+        "layout": "compact"
+      }
+    }
+  ],
+  "gallery": [],
+  "certificates": []
+}

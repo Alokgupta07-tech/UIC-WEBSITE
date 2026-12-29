@@ -8,6 +8,7 @@ const NotFound = () => {
   return (
     <Layout>
       <Helmet>
+        <meta name="robots" content="noindex" />
         <title>404 — Page Not Found | Unstop Igniters Club</title>
       </Helmet>
       <div className="container mx-auto flex min-h-[70vh] flex-col items-center justify-center px-4 py-16 text-center">
@@ -35,20 +36,23 @@ const NotFound = () => {
             <ArrowLeft className="h-4 w-4" />
             Go Back
           </Button>
-          <Link to="/">
-            <Button className="gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90">
+          <Button
+            asChild
+            className="gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+          >
+            <Link to="/">
               <Home className="h-4 w-4" />
               Back to Home
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
 
         {/* Quick Links */}
         <div className="mt-12 flex flex-wrap justify-center gap-4 text-sm">
           {[
-            { label: "Events",  href: "/events" },
+            { label: "Events", href: "/events" },
             { label: "Gallery", href: "/gallery" },
-            { label: "Team",    href: "/team" },
+            { label: "Team", href: "/team" },
             { label: "Contact", href: "/contact" },
           ].map((link) => (
             <Link

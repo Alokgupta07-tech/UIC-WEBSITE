@@ -1,3 +1,4 @@
+import {winnerPlace} from "@/lib/certificateRoles";
 /**
  * Client-Side PDF Generation for UIC SRM AP Certificates
  *
@@ -482,8 +483,9 @@ function renderParticipantCertificate(
 
   // 7. Classification Badge (PARTICIPANT • SPECIAL RECOGNITION / WINNER / category)
   const appreciationBadgeBase = data.specialRecognition || "SPECIAL RECOGNITION";
+  const placement = isWinner && winnerPlace(data.role);
   const categoryLabel = (
-    isAppreciationTitle && (data.recipientCategory === "participant" || isWinner)
+    placement ? placement.name.split(" /")[0] : isAppreciationTitle && (data.recipientCategory === "participant" || isWinner)
       ? `${isWinner ? "WINNER" : "PARTICIPANT"} • ${appreciationBadgeBase}`
       : data.specialRecognition ||
         getCertificateCategoryLabel(data.recipientCategory) ||

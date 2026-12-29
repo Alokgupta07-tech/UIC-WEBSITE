@@ -23,7 +23,7 @@ export const DEFAULT_KEYWORDS = [
   "Workshops",
 ].join(", ");
 
-export const DEFAULT_OG_IMAGE = "/favicon.jpg";
+export const DEFAULT_OG_IMAGE = "/images/generated/social.jpg";
 
 export interface PageSeo {
   /** Full page title (already includes the suffix where appropriate). */

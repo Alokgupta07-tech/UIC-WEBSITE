@@ -1,3 +1,4 @@
+import {winnerPlace} from "@/lib/certificateRoles";
 import { Award, Copy, Download, PenLine, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CertificateStatusBadge } from "@/components/dashboard/StatusBadge";
@@ -27,6 +28,7 @@ export function CertificateCard({ certificate, onView, onCopyId }: CertificateCa
           <Award className="h-5 w-5 text-primary" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
+          {certificate.recipientCategory==="winner" && winnerPlace(certificate.role) && <p className="text-xs font-bold uppercase tracking-wide text-primary">{winnerPlace(certificate.role).name.split(" /")[0]}</p>}
           <h3 className="truncate font-semibold leading-snug">{certificate.certificateType}</h3>
           <p className="truncate text-sm text-muted-foreground">
             {certificate.eventTitle ?? "Event unavailable"}

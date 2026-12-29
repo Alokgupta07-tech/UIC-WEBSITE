@@ -1,3 +1,5 @@
+import Art from "@/components/Art";
+import { config as eventConfig, artwork } from "@/content";
 import { Link } from "react-router-dom";
 import { ArrowRight, Calendar, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,13 +11,14 @@ import type { ClubEvent } from "@/types";
 
 export function UpcomingEventsSection() {
   const { data: events, isLoading } = useQuery({
-    queryKey: ["upcoming-events-home"],
+    queryKey: ["published-events"],
     queryFn: getPublishedEvents,
   });
 
-  const upcomingEvents = (events ?? []).filter(
-    (e: ClubEvent) => e.isUpcoming
-  ).slice(0, 6);
+  const upcomingEvents = (events ?? [])
+    .filter((e: ClubEvent) => e.isUpcoming)
+    .sort((a, b) => Number(b.featured) - Number(a.featured))
+    .slice(0, 6);
 
   return (
     <section className="bg-muted/30 py-20 md:py-28">
@@ -23,22 +26,29 @@ export function UpcomingEventsSection() {
         {/* Section Header */}
         <div className="mb-12 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h2 className="mb-2 text-3xl font-bold md:text-4xl">Upcoming Events</h2>
-            <p className="text-muted-foreground">Don't miss out on these exciting opportunities</p>
+            <h2 className="mb-2 text-3xl font-bold md:text-4xl">
+              Upcoming Events
+            </h2>
+            <p className="text-muted-foreground">
+              Don't miss out on these exciting opportunities
+            </p>
           </div>
-          <Link to="/events">
-            <Button variant="outline" className="gap-2">
+          <Button asChild variant="outline" className="gap-2">
+            <Link to="/events">
               View All Events
               <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
 
         {/* Events Grid */}
         {isLoading ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-64 animate-pulse rounded-2xl bg-muted" />
+              <div
+                key={i}
+                className="h-64 animate-pulse rounded-2xl bg-muted"
+              />
             ))}
           </div>
         ) : upcomingEvents.length > 0 ? (
@@ -46,13 +56,18 @@ export function UpcomingEventsSection() {
             {upcomingEvents.map((event) => (
               <Link
                 key={event.id}
-                to={`/events/${event.id}`}
+                to={`/events/${event.slug || event.id}`}
                 className="group overflow-hidden rounded-2xl border bg-card transition-all hover:border-primary/50 hover:shadow-lg"
               >
                 {/* Event Image */}
                 <div className="relative h-40 bg-gradient-to-br from-primary/20 to-secondary/20">
                   {event.bannerImage && (
-                    <img
+                    <Art
+                      fallback={
+                        eventConfig(event.id)
+                          ? artwork("event", event.id)
+                          : "/images/generated/event.svg"
+                      }
                       src={event.bannerImage}
                       alt={event.title}
                       className="h-full w-full object-cover"
@@ -61,7 +76,9 @@ export function UpcomingEventsSection() {
                   {event.category && (
                     <Badge
                       className="absolute right-3 top-3"
-                      style={{ backgroundColor: event.category.color ?? undefined }}
+                      style={{
+                        backgroundColor: event.category.color ?? undefined,
+                      }}
                     >
                       {event.category.name}
                     </Badge>
@@ -81,11 +98,15 @@ export function UpcomingEventsSection() {
                   <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Calendar className="h-4 w-4" />
-                      <span>{format(new Date(event.eventDate), "MMM d, yyyy")}</span>
+                      <span>
+                        {format(new Date(event.eventDate), "MMM d, yyyy")}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1">
                       <MapPin className="h-4 w-4" />
-                      <span>{event.isOnline ? "Online" : event.venue || "TBA"}</span>
+                      <span>
+                        {event.isOnline ? "Online" : event.venue || "TBA"}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -99,9 +120,9 @@ export function UpcomingEventsSection() {
             <p className="mb-4 text-muted-foreground">
               Stay tuned! New events are being planned.
             </p>
-            <Link to="/events">
-              <Button>Explore Events</Button>
-            </Link>
+            <Button asChild>
+              <Link to="/events">Explore Events</Link>
+            </Button>
           </div>
         )}
       </div>

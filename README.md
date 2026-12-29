@@ -24,51 +24,48 @@ Welcome to the official web platform for the **Unstop Igniters Club**! This plat
 - **Routing:** React Router DOM
 - **Icons:** Lucide React
 
-## 🔒 Security & Environment Variables
+## Build and preview
 
-For security reasons, sensitive information like database credentials and API keys must **never** be committed to the repository. 
+Use Node 24 and npm. Run from the extracted project directory.
 
-To run this project locally, create a `.env` file in the root directory and add your own Supabase configuration:
-
-```env
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
-
-# Public site URL, no trailing slash. Used for canonical URLs and for the
-# certificate verification links encoded into certificate QR codes, so this
-# must be correct in production.
-VITE_SITE_URL=https://your-domain.com
+```sh
+npm ci
+npm run dev
+npm run validate:content
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:visual
+npm run preview
 ```
 
-See `.env.example` for the full list.
+Vite serves development on port 8080 and previews the production output on port 4173. Use preview to test HTTP status codes. The development SPA uses Vite's built-in fallback. A server must handle direct links to client routes. On Vercel deploy the source project with the Vite preset, Node 24, build command `npm run build`, and output directory `dist`. Keep `api/event.mjs` and `vercel.json` alongside the source. Uploading only dist to a generic static host loses the event status handler. Connect the repository in Vercel and enable Git previews for pull requests. Check the deployment with a real slug, an unknown slug and an unknown page before promoting it.
 
-*Note: Never share your `.env` file or commit it to GitHub. Make sure `.env` is included in your `.gitignore` file.*
+The browser suite uses production assets, the route patterns and event lookup locally. It checks screenshots at 360, 768 and 1440 px, overflow, image decoding, HTTP responses, filters, error messages, gallery controls and selected axe rules. It also builds a separate synthetic dataset under .fixture for visual checks. Never deploy .fixture or visual-results. Run these tests with no backend environment variables. GitHub Actions stores the screenshots as artifacts. This suite does not validate the Vercel platform or third-party services.
 
-## 💻 Local Development
+## Supabase and permissions
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/Revanth-Boina/UIC-main.git
-   cd UIC-main
-   ```
+Public browsing works without an environment file. Contact opens a draft in the visitor's email application and the visitor must send it. Sign-in and newsletter enrollment are unavailable in that mode. The public club address is in src/content/index.ts. Approved Instagram and LinkedIn links come from site_settings.
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+Copy .env.example to .env.local for development. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY together. Use only a public publishable or anon key. Set VITE_SITE_URL to the canonical HTTPS origin without a trailing slash, also in the build environment for sitemap generation. On Vercel make the same public configuration available to the function and the build. Keep private credentials in server-side secret storage. Enable Google in Supabase, allow the exact /dashboard callback for each trusted origin, and only then set VITE_GOOGLE_AUTH=true. VITE_ANALYTICS defaults to false. Review legal text and any consent obligations before enabling analytics.
 
-3. **Set up Supabase Database:**
-   - Create a new project on [Supabase](https://supabase.com/).
-   - Go to the SQL Editor in your Supabase dashboard and run the SQL migration files provided in the `supabase/migrations/` folder. This will set up your tables, Row Level Security (RLS) policies, and database triggers.
-   - Add your Supabase URL and Anon Key to your `.env` file.
+Review migrations against a staging database before applying missing changes. Confirm RLS for published events, team and media reads, anonymous inserts into contact_messages and newsletter_subscribers, and administrative role changes. Verify the owner UUID independently and assign super_admin in the trusted database console. The browser no longer grants privileges by matching an email address. The fresh-install protection migration guards the stored role and no longer seeds an email. Existing deployments require separate migration review. Confirm access, account recovery, submission limits and duplicate subscriptions in staging.
 
-4. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
+## Publish or customize an event
 
-5. **Open your browser:**
-   Navigate to `http://localhost:8080` (or the port specified by your terminal).
+Edit src/content/club.json, following the two archived listings. These use the scheduled start and venue in scripts/seed-events.cjs for the October 2025 orientation and April 2026 buildathon described on About. The original seed includes unconfirmed examples. Do not run it against production. Check scheduled details with the club before release. No participation or award is implied.
+
+1. Choose unique lowercase hyphenated id and slug values. Supply title, description, category, location, start and end with explicit ISO timezone offsets, featured, registration and status. Use null for an unknown end or missing registration. The event moves to past at its end, or start if the end is unknown. Categories are Workshop, Hackathon, Networking, Seminar, Competition and Other. The status can be draft or published. All JSON is bundled and public, including drafts. Store confidential material elsewhere.
+2. For live records publish in the existing admin dashboard. Use the Supabase UUID as the JSON id when adding custom styling and a friendly slug to a remote event. Remote publication controls visibility for UUIDs when connected. Local non-UUID listings appear alongside remote events, with duplicate titles resolved in favor of the remote listing. Remote records without local mappings retain their UUID URLs. Sync is by public reads. Rebuild after editing JSON.
+3. The optional design object accepts accent (purple, blue or teal), layout (wide or compact), hero and card image paths, cta text, link, schedule text, venue, resources (resource ids), album (local album name), faq (question and answer objects), certificates (boolean) and template (background image). Omitted settings use defaults. Schema errors stop publication. Use HTTPS links. Never put secrets, private meeting URLs, sensitive information or unapproved student details in public files.
+4. Use the existing verification and issuance workflow for real credentials. Public showcase cards require owner-approved public records with unique id, event id in event, recipient, date (YYYY-MM-DD), an actual HTTPS verification URL and verified set to true. This flag is an editorial assertion. Check the evidence and consent first. The template applies to public showcase cards. Issued PDFs keep the recorded signing template. Keep personally identifying records in Supabase instead of source control.
+5. Add resource objects with id, title, description and link, or gallery objects with id, album and caption. Both accept image. Supabase supplies the gallery when connected. Team and active student profiles come from the existing admin tools. Empty directories are intentional when no valid data exists.
+
+## Media workflow
+
+Place manual JPG, PNG, WebP or AVIF files under public/images outside generated and reference them by root-relative path, or use a trusted HTTPS image URL. The event card or hero override wins over shared artwork. Run npm run generate:media after edits. The validate:images, validate:events and validate:content commands run the same combined checks. Local catalog rasters must be at least 128 by 80 and at most 8 MB. Sharp generates responsive WebP variants. The deterministic SVG illustrations, certificate background, social card and manifest live under public/images/generated. The pipeline preserves the supplied favicon and checks it separately. Reserve generated paths for the build. Remote images are checked for safe URL syntax and fall back in the browser. Remote originals remain on their host. No external generator receives content. Validate, rebuild and review screenshots before release.
 
 ## 🎓 Certificates & QR Verification
 
@@ -114,9 +111,3 @@ Contributions are welcome! Please follow these steps:
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Student achievements
-
-1. Apply `supabase/migrations/20261229000000_achievements.sql` (Supabase SQL editor or `supabase db push`).
-2. In Admin → Achievements, choose the event, fill from a contest submission or type the details, set the rank, then save the draft.
-3. Test the link and select **Publish**. Only published entries appear on `/achievements` and the homepage.

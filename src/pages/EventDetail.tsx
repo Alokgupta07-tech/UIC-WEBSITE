@@ -1,3 +1,7 @@
+import { EventGuide } from "@/components/EventGuide";
+import { unstopKey } from "@/content/registration";
+import Art from "@/components/Art";
+import { config as eventConfig, artwork } from "@/content";
 import { Link, useParams } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
@@ -8,21 +12,40 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Calendar, MapPin, Clock, ArrowLeft, Globe, ExternalLink } from "lucide-react";
+import {
+  Calendar,
+  MapPin,
+  Clock,
+  ArrowLeft,
+  Globe,
+  ExternalLink,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getEvent } from "@/services/events";
 import { Seo } from "@/components/seo/Seo";
 import { Reveal } from "@/components/shared/Reveal";
-import { useOrganizationJsonLd, eventJsonLd, breadcrumbJsonLd } from "@/components/seo/JsonLd";
+import {
+  useOrganizationJsonLd,
+  eventJsonLd,
+  breadcrumbJsonLd,
+} from "@/components/seo/JsonLd";
 import { SITE_URL, withSuffix } from "@/features/seo/seoConfig";
 import { isPast, format } from "date-fns";
 import { Helmet } from "react-helmet-async";
 import ContestEvent from "./ContestEvent";
 
+import { connected } from "@/integrations/supabase/client";
+import NotFound from "./NotFound";
+import { theme, club, accents } from "@/content";
+import { Certificates } from "@/components/Certificates";
 const EventDetail = () => {
   const { id } = useParams<{ id: string }>();
 
-  const { data: event, isLoading } = useQuery({
+  const {
+    data: event,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["event", id],
     queryFn: () => getEvent(id!),
     enabled: !!id,
@@ -30,12 +53,12 @@ const EventDetail = () => {
 
   const orgJsonLd = useOrganizationJsonLd();
 
-  // Check if this is a contest event (Vibe Coding Contest)
-  const isContestEvent = event?.eventType === "contest" ||
-                         Boolean(event?.contestStatus) ||
-                         Boolean(event?.title?.toLowerCase().includes("coding contest"));
+  // Only the club website showcase uses local submission and rating tools.
+  const isContestEvent =
+    event?.id === "ac95b9a5-9101-4677-b4c0-3e61dabbdc53" ||
+    (event?.eventType === "contest" &&
+      !unstopKey(event.unstopRegistrationLink));
 
-  // If it's a contest event, render the contest page without layout
   if (!isLoading && event && isContestEvent) {
     return (
       <Layout>
@@ -61,39 +84,23 @@ const EventDetail = () => {
     );
   }
 
-  if (!event) {
+  if (error)
     return (
       <Layout>
-        <Seo title="Event Not Found | Unstop Igniters Club" description="The event you're looking for doesn't exist." path="/events" />
-        <div className="container mx-auto px-4 py-12">
-          <div className="mx-auto max-w-4xl text-center">
-            <h1 className="mb-4 text-2xl font-bold">Event Not Found</h1>
-            <p className="mb-6 text-muted-foreground">The event you're looking for doesn't exist.</p>
-            <Link to="/events">
-              <Button>View All Events</Button>
-            </Link>
-          </div>
-        </div>
+        <p role="alert" className="p-16">
+          Unable to load this event. Please try again later.
+        </p>
       </Layout>
     );
-  }
+  if (!event) return <NotFound />;
+  const style = theme(event.id);
+  const isEventPast = isPast(new Date(event.endDate || event.eventDate));
 
-  const isEventPast = isPast(new Date(event.eventDate));
-
-  // Registration is considered closed only once the deadline day has fully
-  // elapsed in the viewer's local timezone. A date-only string like
-  // "2026-06-25" parses as midnight UTC, which (in UTC+ timezones) is "before"
-  // the same local day — so we normalize to end-of-day before comparing.
   const isRegistrationClosed = event.registrationDeadline
-    ? (() => {
-        const deadline = new Date(event.registrationDeadline);
-        deadline.setHours(23, 59, 59, 999); // end of deadline day (local time)
-        return deadline < new Date();
-      })()
+    ? Date.parse(event.registrationDeadline) < Date.now()
     : !event.isUpcoming;
-
-  // Prefer the Unstop registration link, fall back to the meeting link.
-  const registrationLink = event.unstopRegistrationLink ?? event.meetingLink ?? null;
+  const registrationLink =
+    style.link ?? event.unstopRegistrationLink ?? event.externalRegistrationUrl;
 
   const siteUrl = SITE_URL;
   const seoTitle = withSuffix(event.title);
@@ -102,19 +109,34 @@ const EventDetail = () => {
     <Layout>
       <Helmet>
         <title>{seoTitle}</title>
-        <meta name="description" content={event.shortDescription || event.description || `Details for ${event.title}`} />
+        <meta
+          name="description"
+          content={
+            event.shortDescription ||
+            event.description ||
+            `Details for ${event.title}`
+          }
+        />
       </Helmet>
       <Seo
         title={seoTitle}
-        description={event.shortDescription || event.description || `Details for ${event.title}`}
-        path={`/events/${event.id}`}
+        description={
+          event.shortDescription ||
+          event.description ||
+          `Details for ${event.title}`
+        }
+        path={`/events/${event.slug || event.id}`}
         type="article"
         image={event.bannerImage || undefined}
-        jsonLd={[orgJsonLd, eventJsonLd(event), breadcrumbJsonLd([
-          { name: "Home", path: "/" },
-          { name: "Events", path: "/events" },
-          { name: event.title, path: `/events/${event.id}` },
-        ])]}
+        jsonLd={[
+          orgJsonLd,
+          eventJsonLd(event),
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Events", path: "/events" },
+            { name: event.title, path: `/events/${event.slug || event.id}` },
+          ]),
+        ]}
       />
 
       <div className="container mx-auto px-4 py-8">
@@ -130,26 +152,39 @@ const EventDetail = () => {
 
           {/* Event Image */}
           <Reveal>
-            <div className="relative mb-8 h-64 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 md:h-80">
+            <div
+              className={
+                "relative mb-8 overflow-hidden rounded-2xl " +
+                (style.layout === "compact" ? "h-44" : "h-64 md:h-80")
+              }
+            >
               {event.bannerImage && (
-                <img
-                  src={event.bannerImage}
+                <Art
+                  fallback={
+                    eventConfig(event.id)
+                      ? artwork("event", event.id)
+                      : "/images/generated/event.svg"
+                  }
+                  src={style.hero || event.bannerImage}
                   alt={event.title}
                   className="h-full w-full object-cover"
-                  loading="lazy"
                 />
               )}
               <div className="absolute left-4 top-4 flex gap-2">
                 {event.category && (
                   <Badge
                     className="text-sm"
-                    style={{ backgroundColor: event.category.color || undefined }}
+                    style={{
+                      backgroundColor: event.category.color || undefined,
+                    }}
                   >
                     {event.category.name}
                   </Badge>
                 )}
                 {isEventPast && <Badge variant="secondary">Past Event</Badge>}
-                {event.isOnline && <Badge className="bg-secondary">Online</Badge>}
+                {event.isOnline && (
+                  <Badge className="bg-secondary">Online</Badge>
+                )}
               </div>
             </div>
           </Reveal>
@@ -158,15 +193,55 @@ const EventDetail = () => {
             {/* Main Content */}
             <div className="lg:col-span-2">
               <Reveal>
-                <h1 className="mb-4 text-3xl font-bold md:text-4xl">{event.title}</h1>
+                <h1
+                  style={{
+                    borderLeft: "5px solid " + accents[style.accent],
+                    paddingLeft: 16,
+                  }}
+                  className="mb-4 text-3xl font-bold md:text-4xl"
+                >
+                  {event.title}
+                </h1>
 
                 {event.shortDescription && (
-                  <p className="mb-6 text-lg text-muted-foreground">{event.shortDescription}</p>
+                  <p className="mb-6 text-lg text-muted-foreground">
+                    {event.shortDescription}
+                  </p>
                 )}
 
                 <div className="prose prose-neutral max-w-none dark:prose-invert">
-                  <h3>About This Event</h3>
-                  <p>{event.description || "Details coming soon..."}</p>
+                  {event.description && (
+                    <>
+                      <h2 className="mb-2 text-xl font-semibold">
+                        About this event
+                      </h2>
+                      <p>{event.description}</p>
+                    </>
+                  )}
+                  <EventGuide event={event} link={registrationLink} />
+                  <p>{style.schedule}</p>
+                  {style.faq.map((f) => (
+                    <details className="mt-4" key={f.question}>
+                      <summary>{f.question}</summary>
+                      {f.answer}
+                    </details>
+                  ))}
+                  {club.resources
+                    .filter((r) => style.resources.includes(r.id))
+                    .map((r) => (
+                      <a key={r.id} className="block underline" href={r.link}>
+                        {r.title}
+                      </a>
+                    ))}
+                  {style.album && (
+                    <Link
+                      className="underline"
+                      to={"/gallery?album=" + encodeURIComponent(style.album)}
+                    >
+                      View gallery
+                    </Link>
+                  )}
+                  <Certificates event={event.id} />
                 </div>
               </Reveal>
             </div>
@@ -181,11 +256,15 @@ const EventDetail = () => {
                       <Calendar className="h-5 w-5 text-primary" aria-hidden />
                       <div>
                         <p className="font-medium">
-                          {format(new Date(event.eventDate), "EEEE, MMMM d, yyyy")}
+                          {format(
+                            new Date(event.eventDate),
+                            "EEEE, MMMM d, yyyy",
+                          )}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {format(new Date(event.eventDate), "h:mm a")}
-                          {event.endDate && ` – ${format(new Date(event.endDate), "h:mm a")}`}
+                          {event.endDate &&
+                            ` – ${format(new Date(event.endDate), "MMM d, h:mm a")}`}
                         </p>
                       </div>
                     </div>
@@ -198,10 +277,14 @@ const EventDetail = () => {
                       )}
                       <div>
                         <p className="font-medium">
-                          {event.isOnline ? "Online Event" : event.venue || "Venue TBA"}
+                          {event.isOnline
+                            ? "Online Event"
+                            : style.venue || event.venue || "Venue TBA"}
                         </p>
                         {event.location && (
-                          <p className="text-sm text-muted-foreground">{event.location}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {event.location}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -230,46 +313,41 @@ const EventDetail = () => {
                     Registration Closed
                   </Button>
                 ) : registrationLink ? (
-                  <a
-                    href={registrationLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
+                  <Button
+                    asChild
+                    size="lg"
+                    className="w-full gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
                   >
-                    <Button
-                      size="lg"
-                      className="w-full gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+                    <a
+                      href={registrationLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block"
                     >
                       <ExternalLink className="h-5 w-5" />
-                      Register Now
-                    </Button>
-                  </a>
-                ) : (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* Wrapper span so hover still fires while the button is disabled */}
-                        <span className="block w-full">
-                          <Button
-                            size="lg"
-                            className="w-full gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-90"
-                            disabled
-                          >
-                            Register Now
-                          </Button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>Registration link coming soon</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                )}
-                
-                {/* Mark My Attendance Button */}
-                <Link to={`/attendance?event=${event.id}`} className="block mt-4">
-                  <Button variant="outline" size="lg" className="w-full">
-                    Mark My Attendance
+                      {style.cta}
+                    </a>
                   </Button>
-                </Link>
+                ) : (
+                  <p>Registration details are not yet available.</p>
+                )}
+
+                {/* Mark My Attendance Button */}
+                {connected && !isEventPast && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                    className="w-full"
+                  >
+                    <Link
+                      to={`/attendance?event=${event.id}`}
+                      className="block mt-4"
+                    >
+                      Mark My Attendance
+                    </Link>
+                  </Button>
+                )}
               </Reveal>
             </div>
           </div>

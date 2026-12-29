@@ -13,7 +13,7 @@ export interface RolePreset {
   team: string;
   defaultTitle: string;
   defaultCertificateType: string;
-  recommendedTheme: "cyber-emerald" | "royal-sapphire" | "imperial-ruby" | "amethyst-prestige" | "grand-monarch";
+  recommendedTheme: "participant-emerald" | "cyber-emerald" | "royal-sapphire" | "imperial-ruby" | "amethyst-prestige" | "grand-monarch";
   contributionTemplate: string;
   suggestedSkills: string[];
 }
@@ -22,6 +22,36 @@ export interface TeamGroup {
   id: string;
   name: string;
   roles: RolePreset[];
+}
+
+export const WINNER_PLACES: RolePreset[] = [
+  "1st Place / Champion", "2nd Place / First Runner Up", "3rd Place / Second Runner Up",
+  "4th Place", "5th Place",
+].map(name => {
+  const place = name.split(" /")[0];
+  return {
+    id: "winner-" + place.split(" ")[0], name, team: "Winners",
+    defaultTitle: "CERTIFICATE OF ACHIEVEMENT",
+    defaultCertificateType: "Certificate of Achievement",
+    recommendedTheme: "participant-emerald" as const,
+    contributionTemplate: "Awarded for securing " + place + " in {event}.",
+    suggestedSkills: [],
+  };
+});
+
+export function winnerPlace(role?: string | null) {
+  const key = role?.trim().toLowerCase();
+  return WINNER_PLACES.find(p => [p.id,p.name.toLowerCase(),p.name.split(" /")[0].toLowerCase()].includes(key || ""));
+}
+
+export function winnerConflict(rows: {role?:string|null;recipientCategory?:string|null;status?:string}[], role:string, category:string) {
+  const place=winnerPlace(role);
+  if(category==="winner" && !place && findRolePreset(role)?.id!=="special-award")return "Select a verified placement or special recognition for each winner.";
+  if(!place)return null;
+  if(category!=="winner")return "Ranked placements require the Winner category.";
+  if(rows.some(row=>row.status!=="revoked" && row.recipientCategory==="winner" && winnerPlace(row.role)?.id===place.id))
+    return place.name.split(" /")[0]+" is already assigned for this event. Review the existing record before issuing.";
+  return null;
 }
 
 export const CERTIFICATE_TEAMS: TeamGroup[] = [
@@ -235,39 +265,7 @@ export const CERTIFICATE_TEAMS: TeamGroup[] = [
     id: "contest-awards",
     name: "Participants & Contest Winners",
     roles: [
-      {
-        id: "winner-1st",
-        name: "1st Place / Champion",
-        team: "Winners",
-        defaultTitle: "CERTIFICATE OF EXCELLENCE",
-        defaultCertificateType: "Winner - 1st Place",
-        recommendedTheme: "grand-monarch",
-        contributionTemplate:
-          "For securing First Place with supreme technical ingenuity, flawless project execution, and groundbreaking innovation during {event}.",
-        suggestedSkills: ["Algorithmic Excellence", "Rapid Prototyping", "Pitch Presentation", "Full-Stack Mastery"],
-      },
-      {
-        id: "winner-2nd",
-        name: "2nd Place / First Runner Up",
-        team: "Winners",
-        defaultTitle: "CERTIFICATE OF MERIT",
-        defaultCertificateType: "1st Runner Up",
-        recommendedTheme: "grand-monarch",
-        contributionTemplate:
-          "For securing Second Place and demonstrating extraordinary competence, technical precision, and exemplary achievement in {event}.",
-        suggestedSkills: ["Innovation", "Technical Precision", "Collaborative Engineering"],
-      },
-      {
-        id: "winner-3rd",
-        name: "3rd Place / Second Runner Up",
-        team: "Winners",
-        defaultTitle: "CERTIFICATE OF MERIT",
-        defaultCertificateType: "2nd Runner Up",
-        recommendedTheme: "royal-sapphire",
-        contributionTemplate:
-          "For securing Third Place and demonstrating commendable problem-solving capability, creativity, and technical execution in {event}.",
-        suggestedSkills: ["Problem Solving", "System Design", "Execution"],
-      },
+      ...WINNER_PLACES,
       {
         id: "special-award",
         name: "Special Recognition / Innovation Award",

@@ -1,3 +1,5 @@
+import {WinnerBoard} from "./certificates/WinnerBoard";
+import {winnerPlace,winnerConflict} from "@/lib/certificateRoles";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -258,6 +260,14 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
   }, [certificates]);
 
   // Handle Role selection and auto-filling
+  const changeEvent=(id:string)=>{
+    setEventId(id);
+    setSelectedCertIds(new Set());
+    setForm({...INITIAL_FORM,issue_date:form.issue_date,auto_email:form.auto_email});
+    if (form.recipient_category==="winner") selectWinner();
+  };
+  const rank = winnerPlace(form.role_id);
+  const conflict=winnerConflict(certificates??[],form.role,form.recipient_category);
   const handleRoleSelect = (roleId: string) => {
     const preset = findRolePreset(roleId);
     if (!preset) return;
@@ -338,7 +348,12 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
   // Single issue mutation
   const issueOneMutation = useMutation({
     mutationFn: async () => {
-      if (!eventId) throw new Error("Select an event first.");
+      if (!selectedEvent) throw new Error("Select an event first.");
+      if (conflict) throw new Error(conflict);
+      if (rank) {
+        const problem=winnerConflict(await getAllCertificatesAdmin(eventId),form.role,form.recipient_category);
+        if(problem)throw new Error(problem);
+      }
       if (!form.recipient_name.trim()) throw new Error("Enter the recipient's name.");
 
       const eventDateRaw = selectedEvent?.eventDate;
@@ -398,6 +413,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
         recipient_name: "",
         recipient_email: "",
       }));
+      if (rank) selectWinner();
       setPreviewTarget(cert);
       invalidate();
     },
@@ -494,10 +510,19 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
     });
   };
 
+  function selectWinner(){
+    setForm(prev=>({...prev,recipient_category:"winner",role_id:"",role:"",team:"Winners",custom_title:"CERTIFICATE OF ACHIEVEMENT",certificate_type:"Certificate of Achievement",contribution_summary:"",template_key:"participant-emerald"}));
+  }
+  const board=selectedEvent && (isError?<p role="alert">Could not load placements. Refresh before issuing.</p>:isLoading?<p role="status">Loading placements…</p>:<WinnerBoard eventName={selectedEvent.title} certificates={certificates||[]} selection={activeTab==="single"?form.role_id:""} onView={setPreviewTarget} onChoose={role=>{handleRoleSelect(role);setActiveTab("single")}}/>);
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div><h2 className="text-2xl font-bold tracking-tight">Certificate management</h2>
+        <p className="text-sm text-muted-foreground">{selectedEvent?.title||"All events"} · Issuance and delivery</p></div>
+        <Button className="gap-2" onClick={()=>{setActiveTab("single"); if(form.recipient_category!=="winner")selectWinner()}}><Award size={17}/>Top 5 awards</Button>
+      </div>
       {/* Executive Header & KPI Metrics */}
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Card className="p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Total Certificates
@@ -525,7 +550,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
 
         <Card className="p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-            Emails Accepted by Provider
+            Emails accepted
           </p>
           <p className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-0.5">
             {stats.emailSent}
@@ -553,10 +578,10 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "directory" | "distribution" | "single" | "batch" | "logs")} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-11">
+        <TabsList className="flex w-full h-auto flex-wrap justify-start gap-1 p-1.5">
           <TabsTrigger value="directory" className="gap-2 text-xs sm:text-sm font-semibold">
             <Award className="h-4 w-4" />
-            Registry & Directory
+            Registry
           </TabsTrigger>
           <TabsTrigger value="distribution" className="gap-2 text-xs sm:text-sm font-semibold">
             <Mail className="h-4 w-4" />
@@ -568,7 +593,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
           </TabsTrigger>
           <TabsTrigger value="batch" className="gap-2 text-xs sm:text-sm font-semibold">
             <FileSpreadsheet className="h-4 w-4" />
-            Batch & CSV Wizard
+            Batch / CSV
           </TabsTrigger>
           <TabsTrigger value="logs" className="gap-2 text-xs sm:text-sm font-semibold">
             <History className="h-4 w-4" />
@@ -577,7 +602,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
         </TabsList>
 
         {/* ================= TAB 1: REGISTRY & DIRECTORY ================= */}
-        <TabsContent value="directory" className="space-y-4">
+        <TabsContent value="directory" className="space-y-4">{board}
           <Card>
             <CardHeader className="pb-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -592,7 +617,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
                     value={eventId || "all-events"}
-                    onValueChange={(val) => setEventId(val === "all-events" ? "" : val)}
+                    onValueChange={(val) => changeEvent(val === "all-events" ? "" : val)}
                   >
                     <SelectTrigger className="w-[200px] h-9 text-xs">
                       <SelectValue placeholder="All Events" />
@@ -931,20 +956,17 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-bold">
-                Issue Appreciation / Role Certificate
+                Issue a certificate
               </CardTitle>
               <CardDescription>
-                Assign specific event roles, auto-fill personalized contribution citations, and dispatch directly to recipient.
+                Select an event, check the recipient and preview the award before issuing.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Event Picker */}
               <div className="space-y-2">
                 <Label>Event *</Label>
-                <Select value={eventId} onValueChange={(val) => {
-                  setEventId(val);
-                  handleRoleSelect(form.role_id);
-                }}>
+                <Select value={eventId} onValueChange={changeEvent}>
                   <SelectTrigger className="max-w-md">
                     <SelectValue placeholder="Choose an event" />
                   </SelectTrigger>
@@ -958,6 +980,8 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                 </Select>
               </div>
 
+              {board}
+              {!selectedEvent && form.recipient_category==="winner" && <p className="rounded-xl bg-muted p-4 text-sm">Choose an event to see available placements.</p>}
               {/* Recipient Details */}
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
@@ -991,38 +1015,11 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                     value={form.recipient_category}
                     onValueChange={(value) => {
                       const cat = value as typeof form.recipient_category;
-                      const isCurrentAppreciation =
-                        form.certificate_type === "Certificate of Appreciation" ||
-                        form.custom_title.includes("APPRECIATION");
-                      const isParticipant = cat === "participant" || cat === "winner";
-
-                      let defaultTemplate = form.template_key;
-                      let defaultTitle = form.custom_title;
-                      let defaultType = form.certificate_type;
-
-                      if (!isCurrentAppreciation) {
-                        defaultTemplate = isParticipant ? "participant-emerald" : "organizer-forest";
-                        defaultTitle =
-                          cat === "winner"
-                            ? "CERTIFICATE OF ACHIEVEMENT"
-                            : isParticipant
-                            ? "CERTIFICATE OF PARTICIPATION"
-                            : "CERTIFICATE OF APPRECIATION";
-                        defaultType =
-                          cat === "winner"
-                            ? "Certificate of Achievement"
-                            : isParticipant
-                            ? "Certificate of Participation"
-                            : "Certificate of Appreciation";
-                      }
-
-                      setForm((prev) => ({
-                        ...prev,
-                        recipient_category: cat,
-                        template_key: defaultTemplate,
-                        custom_title: defaultTitle,
-                        certificate_type: defaultType,
-                      }));
+                      if(cat==="winner")return selectWinner();
+                      if(cat==="participant")return handleRoleSelect("participant");
+                      const preset=ALL_ROLES.find(p=>getDefaultRecipientCategory(p.id)===cat);
+                      if(preset)return handleRoleSelect(preset.id);
+                      setForm(prev=>({...prev,recipient_category:cat,role_id:"",role:"",team:"",contribution_summary:"",certificate_type:"Certificate of Appreciation",custom_title:"CERTIFICATE OF APPRECIATION",template_key:"organizer-forest"}));
                     }}
                   >
                     <SelectTrigger id="single-category">
@@ -1047,6 +1044,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                   <Label htmlFor="single-cert-type">Certificate Type *</Label>
                   <Select
                     value={form.certificate_type}
+                    disabled={form.recipient_category==="winner"}
                     onValueChange={(value) => {
                       const eventTitle = selectedEvent?.title || "the event";
                       const isAppreciation = value === "Certificate of Appreciation";
@@ -1088,7 +1086,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                       <SelectValue placeholder="Choose certificate type" />
                     </SelectTrigger>
                     <SelectContent>
-                      {STANDARD_CERTIFICATE_TYPES.map((type) => (
+                      {Array.from(new Set([...STANDARD_CERTIFICATE_TYPES,form.certificate_type])).map((type) => (
                         <SelectItem key={type} value={type}>
                           {type}
                         </SelectItem>
@@ -1192,23 +1190,23 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                   <div className="space-y-0.5">
                     <Label className="text-sm font-bold text-foreground flex items-center gap-2">
                       <Sparkles className="h-4 w-4 text-primary" />
-                      Role & Contribution Preset
+                      {form.recipient_category==="winner"?"Award details":"Role and contribution"}
                     </Label>
                     <p className="text-xs text-muted-foreground">
-                      Selecting a role auto-configures title, theme, and pre-written appreciation wording.
+                      The selected role sets the title, design and citation.
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-4">
                   <div>
-                    <Label htmlFor="single-role-select">Select Specific Role</Label>
+                    <Label htmlFor="single-role-select">{form.recipient_category==="winner"?"Winner placement":"Select specific role"}</Label>
                     <Select value={form.role_id} onValueChange={handleRoleSelect}>
                       <SelectTrigger id="single-role-select" className="w-full">
                         <SelectValue placeholder="Select role preset" />
                       </SelectTrigger>
                       <SelectContent>
-                        {CERTIFICATE_TEAMS.map((group) => (
+                        {CERTIFICATE_TEAMS.map(group=>({...group,roles:group.roles.filter(r=>(form.recipient_category==="winner")===(getDefaultRecipientCategory(r.id)==="winner"))})).filter(group=>group.roles.length).map((group) => (
                           <div key={group.id}>
                             <p className="px-2 py-1.5 text-[10px] font-bold uppercase text-primary">
                               {group.name}
@@ -1226,12 +1224,17 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
 
                   {/* Certificate Design Selection Section */}
                   <div className="pt-2">
-                    <CertificateDesignSelector
+                    {form.recipient_category==="winner" ? <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-5">
+                      <div><p className="text-xs font-bold uppercase tracking-widest text-primary">Winner certificate</p>
+                      <p className="mt-1 text-lg font-semibold">{form.role||"Choose a placement"}</p>
+                      <p className="text-sm text-muted-foreground">{form.recipient_name||"Recipient pending"} · {selectedEvent?.title||"Select an event"}</p></div>
+                      <Button type="button" variant="outline" disabled={!form.role||!selectedEvent} onClick={()=>handlePreviewDraft(form.template_key)}>Preview PDF</Button>
+                    </div> : <CertificateDesignSelector
                       selectedTemplate={form.template_key}
                       recipientCategory={form.recipient_category}
                       onSelectTemplate={(templateKey) => setForm((prev) => ({ ...prev, template_key: templateKey }))}
                       onPreviewTemplate={handlePreviewDraft}
-                    />
+                    />}
                   </div>
                 </div>
 
@@ -1239,7 +1242,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                   <div>
                     <Label htmlFor="single-custom-title">Certificate Title (Override)</Label>
                     <Input
-                      id="single-custom-title"
+                      id="single-custom-title" readOnly={!!rank}
                       value={form.custom_title}
                       onChange={(e) => setForm((prev) => ({ ...prev, custom_title: e.target.value }))}
                       placeholder="e.g. CERTIFICATE OF APPRECIATION"
@@ -1286,6 +1289,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                 </div>
               </div>
 
+              {conflict&&<p role="alert" className="text-sm font-medium text-destructive">{conflict}</p>}
               {/* Dispatch Options */}
               <div className="flex items-center space-x-2 pt-2">
                 <Checkbox
@@ -1304,7 +1308,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                 <Button
                   className="gap-2 bg-gradient-to-r from-emerald-600 via-teal-700 to-green-700 hover:opacity-95 text-white font-medium shadow-sm"
                   onClick={() => issueOneMutation.mutate()}
-                  disabled={issueOneMutation.isPending || !form.recipient_name.trim()}
+                  disabled={issueOneMutation.isPending || !form.recipient_name.trim() || !selectedEvent || !!conflict || (!!rank&&(isError||isLoading))}
                 >
                   <Award className="h-4 w-4" />
                   {issueOneMutation.isPending ? "Generating Certificate…" : "Issue & Save Certificate"}

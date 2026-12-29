@@ -9,12 +9,13 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedAdminRoute } from "@/features/auth";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { Analytics } from "@vercel/analytics/react";
+import Legal from "./pages/Legal";
 import Index from "./pages/Index";
 const Events = lazy(() => import("./pages/Events"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const Team = lazy(() => import("./pages/Team"));
-const CertifiedStudents = lazy(() => import("./pages/CertifiedStudents"));
 const Achievements = lazy(() => import("./pages/Achievements"));
+const CertifiedStudents = lazy(() => import("./pages/CertifiedStudents"));
 const Resources = lazy(() => import("./pages/Resources"));
 const About = lazy(() => import("./pages/About"));
 const Contact = lazy(() => import("./pages/Contact"));
@@ -58,11 +59,11 @@ const App = () => (
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/team" element={<Team />} />
               <Route path="/gallery" element={<Gallery />} />
-              <Route path="/certified-students" element={<CertifiedStudents />} />
               <Route path="/achievements" element={<Achievements />} />
+              <Route path="/certified-students" element={<CertifiedStudents />} />
               <Route path="/resources" element={<Resources />} />
               <Route path="/about" element={<About />} />
-              <Route path="/contact" element={<Contact />} />
+              <Route path="/terms" element={<Legal/>}/><Route path="/privacy" element={<Legal privacy/>}/><Route path="/contact" element={<Contact />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/attendance" element={<Attendance />} />
               <Route path="/dashboard" element={<Dashboard />} />
@@ -84,7 +85,7 @@ const App = () => (
             </AuthProvider>
           </SettingsProvider>
         </BrowserRouter>
-        <Analytics />
+        {import.meta.env.VITE_ANALYTICS==="true" && <Analytics />}
       </TooltipProvider>
     </QueryClientProvider>
   </ThemeProvider>

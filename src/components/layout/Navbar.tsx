@@ -7,18 +7,18 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "next-themes";
 
 const navLinks = [
-  { name: "Home",    href: "/" },
-  { name: "Events",  href: "/events" },
-  { name: "Team",    href: "/team" },
+  { name: "Home", href: "/" },
+  { name: "Events", href: "/events" },
+  { name: "Team", href: "/team" },
   { name: "Gallery", href: "/gallery" },
   { name: "Achievements", href: "/achievements" },
   { name: "Resources", href: "/resources" },
-  { name: "About",   href: "/about" },
+  { name: "About", href: "/about" },
   { name: "Contact", href: "/contact" },
 ];
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme: theme, setTheme } = useTheme();
   return (
     <Button
       variant="ghost"
@@ -36,7 +36,8 @@ function ThemeToggle() {
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
-  const { user, signOut, signInWithGoogle, loading, isAdmin, roleLoading } = useAuth();
+  const { user, signOut, signInWithGoogle, loading, isAdmin, roleLoading } =
+    useAuth();
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -50,13 +51,15 @@ export function Navbar() {
               <Flame className="h-6 w-6 text-primary-foreground" />
             </div>
             <div className="flex flex-col">
-              <span className="text-lg font-bold leading-tight">Unstop Igniters</span>
+              <span className="text-lg font-bold leading-tight">
+                Unstop Igniters
+              </span>
               <span className="text-xs text-muted-foreground">Club</span>
             </div>
           </Link>
 
           {/* Desktop Nav */}
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center gap-1 xl:flex">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -71,7 +74,7 @@ export function Navbar() {
                   "after:transition-[width] after:duration-200 hover:after:w-1/2",
                   isActive(link.href)
                     ? "bg-accent text-accent-foreground after:w-1/2"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {link.name}
@@ -80,27 +83,32 @@ export function Navbar() {
           </div>
 
           {/* Desktop Auth + Theme */}
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <ThemeToggle />
             {loading ? (
               <div className="h-9 w-20 animate-pulse rounded-lg bg-muted" />
             ) : user ? (
               <>
-                <Link to="/dashboard">
-                  <Button variant="ghost" size="sm" className="gap-2">
+                <Button asChild variant="ghost" size="sm" className="gap-2">
+                  <Link to="/dashboard">
                     <User className="h-4 w-4" />
                     Dashboard
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
                 {!roleLoading && isAdmin && (
-                  <Link to="/admin">
-                    <Button variant="ghost" size="sm" className="gap-2">
+                  <Button asChild variant="ghost" size="sm" className="gap-2">
+                    <Link to="/admin">
                       <Shield className="h-4 w-4" />
                       Admin Panel
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 )}
-                <Button variant="outline" size="sm" onClick={signOut} className="gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={signOut}
+                  className="gap-2"
+                >
                   <LogOut className="h-4 w-4" />
                   Sign Out
                 </Button>
@@ -117,13 +125,19 @@ export function Navbar() {
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 xl:hidden">
             <ThemeToggle />
             <button
+              aria-expanded={isOpen}
+              aria-label="Toggle navigation"
               onClick={() => setIsOpen(!isOpen)}
               className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
             >
-              {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              {isOpen ? (
+                <X className="h-6 w-6" />
+              ) : (
+                <Menu className="h-6 w-6" />
+              )}
             </button>
           </div>
         </div>
@@ -131,7 +145,7 @@ export function Navbar() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="border-t bg-background md:hidden">
+        <div className="border-t bg-background xl:hidden">
           <div className="container mx-auto space-y-1 px-4 py-4">
             {navLinks.map((link) => (
               <Link
@@ -142,7 +156,7 @@ export function Navbar() {
                   "block px-4 py-2 rounded-lg text-sm font-medium transition-colors",
                   isActive(link.href)
                     ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 {link.name}
@@ -152,20 +166,30 @@ export function Navbar() {
               {user ? (
                 <div className="space-y-2">
                   <Link to="/dashboard" onClick={() => setIsOpen(false)}>
-                    <Button variant="outline" className="w-full justify-start gap-2">
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start gap-2"
+                    >
                       <User className="h-4 w-4" />
                       Dashboard
                     </Button>
                   </Link>
                   {!roleLoading && isAdmin && (
                     <Link to="/admin" onClick={() => setIsOpen(false)}>
-                      <Button variant="outline" className="w-full justify-start gap-2">
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start gap-2"
+                      >
                         <Shield className="h-4 w-4" />
                         Admin Panel
                       </Button>
                     </Link>
                   )}
-                  <Button variant="ghost" className="w-full justify-start gap-2" onClick={signOut}>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start gap-2"
+                    onClick={signOut}
+                  >
                     <LogOut className="h-4 w-4" />
                     Sign Out
                   </Button>
@@ -173,7 +197,10 @@ export function Navbar() {
               ) : (
                 <Button
                   className="w-full bg-gradient-to-r from-primary to-secondary"
-                  onClick={() => { setIsOpen(false); signInWithGoogle(); }}
+                  onClick={() => {
+                    setIsOpen(false);
+                    signInWithGoogle();
+                  }}
                 >
                   Sign In with Google
                 </Button>

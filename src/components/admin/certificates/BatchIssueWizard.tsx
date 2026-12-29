@@ -1,3 +1,4 @@
+import {winnerPlace,winnerConflict} from "@/lib/certificateRoles";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -171,13 +172,16 @@ export function BatchIssueWizard({
       }
 
       const defaultRolePreset = findRolePreset(defaultRoleId);
-      const enriched = parsed.map((r) => ({
+      const enriched = parsed.map((r) => {
+        const place=winnerPlace(r.role||defaultRolePreset?.name);
+        if(place)return {...r,role:place.name,team:place.team,certificateType:place.defaultCertificateType,recipientCategory:"winner" as const};
+        return ({
         ...r,
         role: r.role || defaultRolePreset?.name || "Participant",
         team: r.team || defaultRolePreset?.team || "Participants",
         certificateType: r.certificateType || defaultRolePreset?.defaultCertificateType || "Certificate of Participation",
         recipientCategory: r.recipientCategory || (defaultRolePreset ? getDefaultRecipientCategory(defaultRolePreset.id) : null),
-      }));
+      })});
 
       setRecipients(enriched);
       toast.success(`Parsed ${enriched.length} recipient(s) successfully!`);
@@ -211,6 +215,7 @@ export function BatchIssueWizard({
 
   // Assign a role to all recipients in review table
   const applyRoleToAll = (roleId: string) => {
+    if(winnerPlace(roleId)&&recipients.length>1)return toast.error("Assign each winner a separate place.");
     const preset = findRolePreset(roleId);
     if (!preset) return;
     setRecipients((prev) =>
@@ -245,6 +250,15 @@ export function BatchIssueWizard({
       return;
     }
 
+    if(recipients.some(r=>r.recipientCategory==="winner"||winnerPlace(r.role))){
+      try{
+        const existing=await getAllCertificatesAdmin(eventId);
+        for(const [idx,row] of recipients.entries()){
+          const conflict=winnerConflict([...existing,...recipients.slice(0,idx)],row.role||"",row.recipientCategory||"");
+          if(conflict)return toast.error("Row "+(idx+1)+": "+conflict);
+        }
+      }catch{return toast.error("Could not verify existing placements. Retry before issuing.")}
+    }
     setIsProcessing(true);
     setProgressPercent(0);
     const issued: Certificate[] = [];
@@ -266,7 +280,7 @@ export function BatchIssueWizard({
       const isParticipant = category === "participant" || category === "winner";
       const themeKey = isParticipant ? "participant-emerald" : "organizer-forest";
 
-      let contribution = r.contributionSummary;
+      let contribution = winnerPlace(r.role) ? null : r.contributionSummary;
       if (!contribution && rolePreset) {
         contribution = renderContributionBlurb(rolePreset.contributionTemplate, {
           eventTitle: selectedEvent?.title || "UIC Event",
@@ -600,8 +614,7 @@ export function BatchIssueWizard({
                         <TableCell>
                           <Select
                             value={
-                              ALL_ROLES.find((preset) => preset.name === r.role)?.id ||
-                              "participant"
+                              ALL_ROLES.find((preset) => preset.name === r.role)?.id || ""
                             }
                             onValueChange={(val) => {
                               const p = findRolePreset(val);
@@ -634,7 +647,7 @@ export function BatchIssueWizard({
                           </Select>
                         </TableCell>
                         <TableCell>
-                          <Select value={r.recipientCategory || ""} onValueChange={(value) => setRecipients((prev) => prev.map((item, i) => i === idx ? { ...item, recipientCategory: value as NonNullable<CertificateRecipient["recipientCategory"]> } : item))}>
+                          <Select value={r.recipientCategory || ""} onValueChange={(value) => setRecipients((prev) => prev.map((item, i) => i === idx ? { ...item,...(value==="winner"||item.recipientCategory==="winner"?{role:null,team:null,contributionSummary:null,certificateType:value==="winner"?"Certificate of Achievement":"Certificate of Participation"}:{}),recipientCategory: value as NonNullable<CertificateRecipient["recipientCategory"]> } : item))}>
                             <SelectTrigger className="h-7 w-[150px] text-xs" aria-label={`Category for ${r.name}`}><SelectValue placeholder="Select category" /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="participant">Participant</SelectItem>

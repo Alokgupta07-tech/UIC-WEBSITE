@@ -6,7 +6,7 @@ import { ProjectCard } from "./ProjectCard";
 
 export function FeaturedProjects() {
   const { data = [] } = useQuery({ queryKey: ["achievements"], queryFn: () => listAchievements() });
-  const featured = [...data].sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9)).slice(0, 3);
+  const featured = [...data].sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9)).slice(0, 5);
   if (!featured.length) return null;
   return (
     <section className="container mx-auto px-4 py-16">

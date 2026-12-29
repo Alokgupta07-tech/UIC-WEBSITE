@@ -10,43 +10,43 @@
 @layer base {
   :root {
     /* Unstop-inspired purple/blue palette */
-    --background: 40 23% 98%;
-    --foreground: 255 22% 12%;
+    --background: 0 0% 100%;
+    --foreground: 240 10% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 255 22% 12%;
+    --card-foreground: 240 10% 10%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 10%;
 
     /* Primary: Unstop Purple */
-    --primary: 265 62% 46%;
+    --primary: 262 83% 58%;
     --primary-foreground: 0 0% 100%;
 
     /* Secondary: Unstop Blue */
-    --secondary: 250 55% 44%;
+    --secondary: 220 80% 47%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 40 14% 94%;
-    --muted-foreground: 255 8% 40%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 5% 38%;
 
     /* Accent: Gradient mix */
-    --accent: 265 40% 94%;
-    --accent-foreground: 265 62% 36%;
+    --accent: 270 70% 95%;
+    --accent-foreground: 262 83% 40%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 40 12% 88%;
-    --input: 40 12% 88%;
-    --ring: 265 62% 46%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 262 83% 58%;
 
     --radius: 0.75rem;
 
     /* Custom Unstop gradient colors */
-    --gradient-start: 265 62% 46%;
-    --gradient-end: 250 55% 44%;
-    
+    --gradient-start: 262 83% 58%;
+    --gradient-end: 220 90% 56%;
+
     /* Success/Warning colors */
     --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
@@ -64,20 +64,20 @@
   }
 
   .dark {
-    --background: 255 16% 9%;
+    --background: 240 10% 6%;
     --foreground: 0 0% 95%;
 
-    --card: 255 15% 12%;
+    --card: 240 10% 10%;
     --card-foreground: 0 0% 95%;
 
-    --popover: 255 15% 12%;
+    --popover: 240 10% 10%;
     --popover-foreground: 0 0% 95%;
 
-    --primary: 265 75% 70%;
-    --primary-foreground: 255 22% 10%;
+    --primary: 262 83% 65%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 250 70% 72%;
-    --secondary-foreground: 255 22% 10%;
+    --secondary: 220 90% 60%;
+    --secondary-foreground: 0 0% 100%;
 
     --muted: 240 5% 18%;
     --muted-foreground: 240 5% 65%;
@@ -88,12 +88,12 @@
     --destructive: 0 62% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 255 10% 22%;
-    --input: 255 10% 22%;
-    --ring: 265 75% 70%;
+    --border: 240 5% 20%;
+    --input: 240 5% 20%;
+    --ring: 262 83% 65%;
 
-    --gradient-start: 265 75% 70%;
-    --gradient-end: 250 70% 72%;
+    --gradient-start: 262 83% 65%;
+    --gradient-end: 220 90% 60%;
 
     --success: 142 76% 45%;
     --success-foreground: 0 0% 100%;
@@ -154,7 +154,7 @@
   .gradient-primary {
     @apply bg-gradient-to-r from-primary to-secondary;
   }
-  
+
   .gradient-text {
     @apply bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent;
   }
@@ -162,9 +162,9 @@
   .gradient-border {
     @apply relative;
   }
-  
+
   .gradient-border::before {
-    content: '';
+    content: "";
     @apply absolute inset-0 rounded-lg bg-gradient-to-r from-primary to-secondary;
     z-index: -1;
     margin: -2px;
@@ -290,5 +290,138 @@
   /* Explicitly hide interactive controls with print:hidden */
   .print\:hidden {
     display: none !important;
+  }
+}
+.launch {
+  background:
+    radial-gradient(ellipse at 78% 60%, #4933a1 0, transparent 50%),
+    linear-gradient(125deg, #10102c, #231951 72%, #171646);
+  color: white;
+  overflow: hidden;
+}
+.launch h1 span {
+  background: linear-gradient(115deg, #c8a8ff, #a8dfff);
+  background-clip: text;
+  color: transparent;
+}
+.orbit {
+  perspective: 900px;
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+  pointer-events: none;
+}
+.orbit > div {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.orbit.moving > div {
+  animation: floatCup 9s ease-in-out infinite alternate;
+}
+.orbit i {
+  position: absolute;
+  top: 12%;
+  right: 16%;
+  width: 9%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle at 30% 20%,
+    white,
+    #ab87ff 22%,
+    #542acc 62%,
+    #26146d
+  );
+  border-radius: 50%;
+  transform: translateZ(70px);
+  box-shadow: 0 12px 24px #15082d55;
+}
+.orbit i + i {
+  top: 61%;
+  left: 8%;
+  width: 12%;
+  filter: hue-rotate(-45deg);
+  transform: translateZ(110px);
+}
+.orbit i + i + i {
+  top: 76%;
+  left: 77%;
+  width: 6%;
+  filter: hue-rotate(135deg);
+  transform: translateZ(30px);
+}
+@keyframes floatCup {
+  from {
+    transform: rotateY(-12deg) rotateX(6deg);
+  }
+  to {
+    transform: translateY(-10px) rotateY(13deg) rotateX(-6deg);
+  }
+}
+:focus-visible {
+  outline: 3px solid #478dfa;
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .orbit {
+    max-width: 330px;
+    margin-bottom: -2rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.credential {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.55rem;
+  aspect-ratio: 1.48;
+  width: 100%;
+  max-width: 48rem;
+  margin: 2rem auto;
+  background: white;
+  color: #241948;
+  padding: 8%;
+  text-align: center;
+  border: 4px double;
+  overflow-wrap: anywhere;
+}
+.credential img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  object-fit: cover;
+}
+@media print {
+  body:has(.credential) :is(nav, footer, button) {
+    display: none;
+  }
+  .credential {
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}
+main {
+  overflow-wrap: anywhere;
+}
+main input,
+main textarea {
+  overflow-wrap: normal;
+}
+@media (max-width: 420px) {
+  .credential {
+    padding: 6%;
+    gap: 0.3rem;
   }
 }

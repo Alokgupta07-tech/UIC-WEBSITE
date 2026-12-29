@@ -1,4 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
+import { safeUrl, club, artwork } from "@/content";
+import { connected, supabase } from "@/integrations/supabase/client";
 import type { EventGalleryItem, MediaType } from "@/types";
 import { isMissingTableError } from "@/services/supabaseErrors";
 
@@ -62,7 +63,8 @@ function mapItem(row: GalleryRow): EventGalleryItem {
     id: row.id,
     eventId: row.event_id,
     eventTitle: null,
-    mediaUrl: pickImageUrl(row),
+    mediaUrl:
+      safeUrl(pickImageUrl(row)?.trim()) || "/images/generated/gallery.svg",
     mediaType: (row.media_type === "video" ? "video" : "image") as MediaType,
     album: row.album?.trim() || "General",
     caption: row.caption,
@@ -71,6 +73,17 @@ function mapItem(row: GalleryRow): EventGalleryItem {
 }
 
 export async function getGallery(): Promise<EventGalleryItem[]> {
+  if (!connected)
+    return club.gallery.map((g) => ({
+      id: g.id,
+      album: g.album,
+      caption: g.caption,
+      eventId: null,
+      eventTitle: null,
+      mediaType: "image",
+      mediaUrl: g.image || artwork("gallery", g.id),
+      createdAt: null,
+    }));
   try {
     // Prefer uploaded_at (guaranteed on live DB); fall back to created_at.
     let { data, error } = await supabase
@@ -90,7 +103,14 @@ export async function getGallery(): Promise<EventGalleryItem[]> {
       if (isMissingTableError(error)) return [];
       throw error;
     }
-    return (data as unknown as GalleryRow[]).map(mapItem);
+    return (data as unknown as GalleryRow[])
+      .filter(
+        (r) =>
+          r.id &&
+          (r.caption?.trim() || r.album?.trim() || safeUrl(pickImageUrl(r))) &&
+          (r.media_type !== "video" || safeUrl(pickImageUrl(r))),
+      )
+      .map(mapItem);
   } catch (error) {
     console.error("Error:", JSON.stringify(error));
     throw error;
@@ -131,7 +151,10 @@ export async function createGalleryItem(input: {
 
 export async function deleteGalleryItem(id: string) {
   try {
-    const { error } = await supabase.from("event_gallery").delete().eq("id", id);
+    const { error } = await supabase
+      .from("event_gallery")
+      .delete()
+      .eq("id", id);
     if (error) throw error;
   } catch (error) {
     console.error("Error:", JSON.stringify(error));
@@ -172,7 +195,10 @@ export async function uploadFile(
     xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
     xhr.setRequestHeader("apikey", supabaseKey);
     xhr.setRequestHeader("x-upsert", "false");
-    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader(
+      "Content-Type",
+      file.type || "application/octet-stream",
+    );
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
@@ -182,7 +208,9 @@ export async function uploadFile(
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        const { data: pub } = supabase.storage.from(bucket).getPublicUrl(fileName);
+        const { data: pub } = supabase.storage
+          .from(bucket)
+          .getPublicUrl(fileName);
         resolve(pub.publicUrl);
       } else {
         reject(new Error(`Upload failed (${xhr.status}): ${xhr.statusText}`));

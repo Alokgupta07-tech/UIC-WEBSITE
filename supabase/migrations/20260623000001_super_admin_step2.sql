@@ -9,26 +9,12 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER SET search_path = public
 AS $$
-DECLARE
-  target_email TEXT;
 BEGIN
-  -- Look up the email for the affected user_id
-  SELECT email INTO target_email
-    FROM auth.users
-    WHERE id = COALESCE(OLD.user_id, NEW.user_id);
-
-  IF target_email = 'agupta88094@gmail.com' THEN
-    -- Block DELETE of super admin role
-    IF TG_OP = 'DELETE' THEN
+  IF OLD.role = 'super_admin' THEN
+    IF TG_OP = 'DELETE' OR NEW.role IS DISTINCT FROM OLD.role OR NEW.user_id IS DISTINCT FROM OLD.user_id THEN
       RAISE EXCEPTION 'Super Admin account cannot be modified or removed.';
     END IF;
-
-    -- Block UPDATE that changes the role away from super_admin
-    IF TG_OP = 'UPDATE' AND NEW.role IS DISTINCT FROM 'super_admin' THEN
-      RAISE EXCEPTION 'Super Admin role cannot be changed.';
-    END IF;
   END IF;
-
   IF TG_OP = 'DELETE' THEN
     RETURN OLD;
   END IF;
@@ -53,13 +39,13 @@ SECURITY DEFINER SET search_path = public
 AS $$
 BEGIN
   -- Block DELETE of super admin profile
-  IF TG_OP = 'DELETE' AND OLD.email = 'agupta88094@gmail.com' THEN
+  IF TG_OP = 'DELETE' AND EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=OLD.user_id AND role='super_admin') THEN
     RAISE EXCEPTION 'Super Admin profile cannot be deleted.';
   END IF;
 
   -- Block changing the super admin's email
   IF TG_OP = 'UPDATE'
-     AND OLD.email = 'agupta88094@gmail.com'
+     AND EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=OLD.user_id AND role='super_admin')
      AND NEW.email IS DISTINCT FROM OLD.email THEN
     RAISE EXCEPTION 'Super Admin email cannot be changed.';
   END IF;
@@ -79,20 +65,4 @@ CREATE TRIGGER trg_protect_super_admin_profile
   EXECUTE FUNCTION public.protect_super_admin_profile();
 
 
--- 3. Seed the super_admin role for the super admin user (if they have signed in)
-DO $$
-DECLARE
-  sa_user_id UUID;
-BEGIN
-  SELECT id INTO sa_user_id
-    FROM auth.users
-    WHERE email = 'agupta88094@gmail.com'
-    LIMIT 1;
-
-  IF sa_user_id IS NOT NULL THEN
-    INSERT INTO public.user_roles (user_id, role)
-    VALUES (sa_user_id, 'super_admin')
-    ON CONFLICT (user_id, role) DO NOTHING;
-  END IF;
-END;
-$$;
+-- Assign the initial super_admin role from the trusted SQL console after verifying the owner UUID.

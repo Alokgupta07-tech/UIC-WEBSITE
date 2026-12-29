@@ -1,6 +1,17 @@
-import { createContext, useContext, useEffect, useState, useRef, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+  ReactNode,
+} from "react";
 import { User, Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  connected,
+  googleEnabled,
+  supabase,
+} from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { SITE_URL } from "@/features/seo/seoConfig";
@@ -74,8 +85,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setProfile(
           data
-            ? { fullName: (data as { full_name?: string | null }).full_name ?? null, email: (data as { email?: string | null }).email ?? null }
-            : null
+            ? {
+                fullName:
+                  (data as { full_name?: string | null }).full_name ?? null,
+                email: (data as { email?: string | null }).email ?? null,
+              }
+            : null,
         );
       });
     return () => {
@@ -84,45 +99,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   useEffect(() => {
+    if (!connected) {
+      setLoading(false);
+      setRoleLoading(false);
+      return;
+    }
     // Listen for auth state changes (handles redirect callback from Google)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        const newUserId = session?.user?.id ?? null;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const newUserId = session?.user?.id ?? null;
 
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
-        void refreshAdminRole(newUserId);
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
+      void refreshAdminRole(newUserId);
 
-        // Supabase re-fires SIGNED_IN on tab-focus token refresh for the
-        // SAME user, not just on a real new login. Only treat it as a
-        // genuine sign-in (and navigate/toast) if the user id actually
-        // changed from what we last saw.
-        if (event === "SIGNED_IN" && newUserId !== previousUserId.current) {
-          toast.success("Welcome to Unstop Igniters Club!");
-          navigate("/dashboard");
-        }
-
-        previousUserId.current = newUserId;
+      // Supabase re-fires SIGNED_IN on tab-focus token refresh for the
+      // SAME user, not just on a real new login. Only treat it as a
+      // genuine sign-in (and navigate/toast) if the user id actually
+      // changed from what we last saw.
+      if (event === "SIGNED_IN" && newUserId !== previousUserId.current) {
+        toast.success("Welcome to Unstop Igniters Club!");
+        navigate("/dashboard");
       }
-    );
+
+      previousUserId.current = newUserId;
+    });
 
     // Check existing session — seeds previousUserId BEFORE any subsequent
     // onAuthStateChange events fire, so a real OAuth login (null → id)
     // still triggers the toast+navigate, but an already-logged-in tab
     // switch does not.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      previousUserId.current = session?.user?.id ?? null;
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-      void refreshAdminRole(session?.user?.id ?? null);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        previousUserId.current = session?.user?.id ?? null;
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+        void refreshAdminRole(session?.user?.id ?? null);
+      })
+      .catch(() => {
+        setLoading(false);
+        setRoleLoading(false);
+        toast.error("Please sign in again.");
+      });
 
     return () => subscription.unsubscribe();
   }, [navigate]);
 
   const signInWithGoogle = async () => {
+    if (!googleEnabled) {
+      navigate("/auth");
+      return;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -136,8 +167,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (error) {
       const message = error.message.toLowerCase();
-      if (message.includes("provider is not enabled") || message.includes("unsupported provider")) {
-        toast.error("Google sign-in is disabled in Supabase. Enable the Google provider in the dashboard first.");
+      if (
+        message.includes("provider is not enabled") ||
+        message.includes("unsupported provider")
+      ) {
+        toast.error("Sign-in is temporarily unavailable.");
       } else {
         toast.error("Failed to sign in with Google. Please try again.");
       }
@@ -149,7 +183,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
       setIsAdmin(false);
       setRoleLoading(false);
       toast.success("Signed out successfully.");
@@ -160,7 +195,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, isAdmin, roleLoading, profile, signInWithGoogle, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        loading,
+        isAdmin,
+        roleLoading,
+        profile,
+        signInWithGoogle,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

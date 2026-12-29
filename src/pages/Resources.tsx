@@ -1,53 +1,30 @@
 import { Layout } from "@/components/layout/Layout";
 import { Seo } from "@/components/seo/Seo";
 import { Reveal } from "@/components/shared/Reveal";
-import { ExternalLink, Briefcase, FileText, BookOpen, Presentation } from "lucide-react";
+import {
+  ExternalLink,
+  Briefcase,
+  FileText,
+  BookOpen,
+  Presentation,
+} from "lucide-react";
 import { Helmet } from "react-helmet-async";
 
-const resources = [
-  {
-    title: "Unstop Job Portal",
-    description: "Access premium job and internship opportunities from top companies actively hiring.",
-    icon: Briefcase,
-    link: "https://unstop.com/jobs",
-    color: "from-blue-500/10 to-cyan-500/10",
-    iconColor: "text-blue-500"
-  },
-  {
-    title: "Job-Ready Resources for Freshers",
-    description: "Curated guides, interview questions, and prep materials specifically for graduating students.",
-    icon: Presentation,
-    link: "https://unstop.com/resources",
-    color: "from-purple-500/10 to-pink-500/10",
-    iconColor: "text-purple-500"
-  },
-  {
-    title: "Resource Centre",
-    description: "Comprehensive guides on various tech stacks, business concepts, and industry trends.",
-    icon: BookOpen,
-    link: "https://unstop.com/blog",
-    color: "from-green-500/10 to-emerald-500/10",
-    iconColor: "text-green-500"
-  },
-  {
-    title: "Resume Makeover Handbook",
-    description: "Actionable tips, ATS-friendly templates, and examples to make your resume stand out.",
-    icon: FileText,
-    link: "https://unstop.com/resume-builder",
-    color: "from-orange-500/10 to-amber-500/10",
-    iconColor: "text-orange-500"
-  }
-];
-
+import { club, artwork } from "@/content";
+import Art from "@/components/Art";
+const resources = club.resources;
 const Resources = () => {
   return (
     <Layout>
       <Helmet>
         <title>Resources — Unstop Igniters Club</title>
-        <meta name="description" content="Helpful resources for students and job seekers" />
+        <meta
+          name="description"
+          content="Helpful resources for students and job seekers"
+        />
       </Helmet>
-      <Seo 
-        title="Resources" 
+      <Seo
+        title="Resources"
         description="Helpful resources for students and job seekers"
         path="/resources"
       />
@@ -63,7 +40,8 @@ const Resources = () => {
                 </span>
               </h1>
               <p className="text-lg text-muted-foreground">
-                Everything you need to accelerate your career journey, curated by Unstop.
+                Everything you need to accelerate your career journey, curated
+                by Unstop.
               </p>
             </div>
           </Reveal>
@@ -77,13 +55,13 @@ const Resources = () => {
             {resources.map((resource, index) => (
               <Reveal key={resource.title} delay={index * 0.1}>
                 <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg">
-                  {/* Background Wash */}
-                  <div className={`absolute inset-0 -z-10 bg-gradient-to-br ${resource.color} opacity-0 transition-opacity duration-300 group-hover:opacity-100`} />
-                  
-                  <div className="mb-4 flex items-center gap-4">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-xl bg-background shadow-sm ${resource.iconColor}`}>
-                      <resource.icon className="h-6 w-6" />
-                    </div>
+                  <Art
+                    className="mb-5 aspect-[3/1] w-full rounded-xl object-cover"
+                    src={resource.image}
+                    fallback={artwork("resource", resource.id)}
+                    alt=""
+                  />
+                  <div>
                     <h3 className="text-xl font-bold">{resource.title}</h3>
                   </div>
 

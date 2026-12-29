@@ -29,30 +29,30 @@ export function CTASection() {
 
             {/* Description */}
             <p className="mx-auto mb-8 max-w-xl text-lg text-white/80">
-              Join hundreds of students who are already leveraging Unstop opportunities
-              to build their careers. Your next big achievement awaits.
+              Explore campus events or learn how the club supports students at
+              SRM University AP.
             </p>
 
             {/* CTA Buttons */}
             <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link to="/events">
-                <Button
-                  size="lg"
-                  className="gap-2 bg-white text-primary hover:bg-white/90"
-                >
+              <Button
+                asChild
+                size="lg"
+                className="gap-2 bg-white text-primary hover:bg-white/90"
+              >
+                <Link to="/events">
                   Explore Events
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link to="/about">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20"
-                >
-                  Learn More
-                </Button>
-              </Link>
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20"
+              >
+                <Link to="/about">Learn More</Link>
+              </Button>
             </div>
           </Reveal>
         </div>

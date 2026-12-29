@@ -6,11 +6,9 @@
  *   (checked via user_roles at page load in Admin.tsx).
  * - RLS policies on user_roles allow admins to manage all roles.
  * - Never expose the Admin tab/page to non-admin users.
- * - The Super Admin (agupta88094@gmail.com) is permanently protected.
  */
 
 import { supabase } from "@/integrations/supabase/client";
-import { isSuperAdmin } from "@/config/superAdmin";
 
 export interface AdminUser {
   userId: string;
@@ -34,12 +32,12 @@ export async function getAdmins(): Promise<AdminUser[]> {
     // Step 1: Get all user_ids from user_roles where role = 'admin'
     const { data: rolesData, error: rolesError } = await supabase
       .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
+      .select("user_id,role")
+      .in("role", ["admin", "super_admin"]);
 
     if (rolesError) throw rolesError;
 
-    const userIds = (rolesData ?? []).map((row) => row.user_id);
+    const userIds = [...new Set((rolesData ?? []).map((row) => row.user_id))];
     if (userIds.length === 0) return [];
 
     // Step 2: Get profiles where user_id IN those ids
@@ -57,7 +55,11 @@ export async function getAdmins(): Promise<AdminUser[]> {
         userId,
         fullName: profile?.full_name ?? null,
         email: profile?.email ?? null,
-        role: isSuperAdmin(profile?.email) ? "super_admin" : "admin",
+        role: rolesData.some(
+          (row) => row.user_id === userId && row.role === "super_admin",
+        )
+          ? "super_admin"
+          : "admin",
       };
     });
   } catch (error) {
@@ -82,7 +84,9 @@ export async function getAllUsers(): Promise<RegisteredUser[]> {
     if (profiles.length === 0) return [];
 
     // Step 2: Get user_roles for those user_ids
-    const userIds = profiles.map((p) => p.user_id ?? p.id).filter((id): id is string => Boolean(id));
+    const userIds = profiles
+      .map((p) => p.user_id ?? p.id)
+      .filter((id): id is string => Boolean(id));
     const { data: rolesData, error: rolesError } = await supabase
       .from("user_roles")
       .select("user_id, role")
@@ -92,7 +96,8 @@ export async function getAllUsers(): Promise<RegisteredUser[]> {
 
     const rolesMap = new Map<string, string>();
     (rolesData ?? []).forEach((r) => {
-      if (r.role) rolesMap.set(r.user_id, r.role);
+      if (r.role && rolesMap.get(r.user_id) !== "super_admin")
+        rolesMap.set(r.user_id, r.role);
     });
 
     return profiles.map((row) => {
@@ -103,7 +108,7 @@ export async function getAllUsers(): Promise<RegisteredUser[]> {
         userId: uid,
         fullName: row.full_name ?? null,
         email: row.email ?? null,
-        role: isSuperAdmin(row.email) ? "super_admin" : dbRole,
+        role: dbRole,
         createdAt: row.created_at ?? null,
       };
     });
@@ -129,7 +134,9 @@ export async function promoteToAdmin(email: string): Promise<void> {
 
     if (profileError) throw profileError;
     if (!profile) {
-      throw new Error("No user found with that email. They must sign in first.");
+      throw new Error(
+        "No user found with that email. They must sign in first.",
+      );
     }
 
     const userId = profile.user_id ?? profile.id;
@@ -137,7 +144,10 @@ export async function promoteToAdmin(email: string): Promise<void> {
     // Step 2: Insert admin role (on conflict do nothing)
     const { error: insertError } = await supabase
       .from("user_roles")
-      .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role", ignoreDuplicates: true });
+      .upsert(
+        { user_id: userId, role: "admin" },
+        { onConflict: "user_id,role", ignoreDuplicates: true },
+      );
 
     if (insertError) throw insertError;
   } catch (error) {
@@ -149,14 +159,14 @@ export async function promoteToAdmin(email: string): Promise<void> {
 /** Remove the admin role from a user. Protected: cannot remove super admin. */
 export async function removeAdmin(userId: string): Promise<void> {
   try {
-    // Guard: look up email for this userId to check super admin status
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("email")
+    const { data: owner, error: lookupError } = await supabase
+      .from("user_roles")
+      .select("role")
       .eq("user_id", userId)
+      .eq("role", "super_admin")
       .maybeSingle();
-
-    if (isSuperAdmin(profile?.email)) {
+    if (lookupError) throw lookupError;
+    if (owner) {
       throw new Error("Super Admin cannot be modified or removed.");
     }
 

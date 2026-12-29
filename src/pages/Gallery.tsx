@@ -1,36 +1,39 @@
+import Art from "@/components/Art";
 import { useState, useMemo } from "react";
 import { Layout } from "@/components/layout/Layout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Search, Images, X, ChevronLeft, ChevronRight, Calendar, Play, Folder } from "lucide-react";
+import { Dialog, DialogTitle, DialogContent } from "@/components/ui/dialog";
+import {
+  Search,
+  Images,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
+  Play,
+  Folder,
+} from "lucide-react";
 import { format } from "date-fns";
 import { Helmet } from "react-helmet-async";
 import { useQuery } from "@tanstack/react-query";
 import { getGallery } from "@/services/gallery";
 import type { EventGalleryItem } from "@/types";
 
-// Inline SVG placeholder shown when an image URL fails to load.
-const FALLBACK_IMAGE =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-      <rect width="400" height="400" fill="#e2e8f0"/>
-      <g fill="none" stroke="#94a3b8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="90" y="110" width="220" height="180" rx="12"/>
-        <circle cx="150" cy="160" r="18"/>
-        <path d="M110 270 L180 200 L230 250 L270 210 L300 270 Z"/>
-      </g>
-    </svg>`
-  );
-
+import { Seo } from "@/components/seo/Seo";
 const Gallery = () => {
   const [search, setSearch] = useState("");
-  const [activeAlbum, setActiveAlbum] = useState<string>("All");
+  const [activeAlbum, setActiveAlbum] = useState<string>(
+    new URLSearchParams(location.search).get("album") || "All",
+  );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const { data: photos, isLoading, error } = useQuery({
+  const {
+    data: photos,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["gallery"],
     queryFn: getGallery,
   });
@@ -45,24 +48,40 @@ const Gallery = () => {
   const filtered = useMemo(() => {
     if (!photos) return [];
     return photos.filter((p) => {
-      const matchesSearch = (p.caption ?? "").toLowerCase().includes(search.toLowerCase());
-      const matchesAlbum = activeAlbum === "All" || (p.album || "General") === activeAlbum;
+      const matchesSearch = (p.caption ?? "")
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      const matchesAlbum =
+        activeAlbum === "All" ||
+        (p.album || "General").toLowerCase() === activeAlbum.toLowerCase();
       return matchesSearch && matchesAlbum;
     });
   }, [photos, search, activeAlbum]);
 
   const openLightbox = (index: number) => setLightboxIndex(index);
   const closeLightbox = () => setLightboxIndex(null);
-  const prevPhoto = () => setLightboxIndex((i) => (i === null || i === 0 ? filtered.length - 1 : i - 1));
-  const nextPhoto = () => setLightboxIndex((i) => (i === null ? 0 : (i + 1) % filtered.length));
+  const prevPhoto = () =>
+    setLightboxIndex((i) =>
+      i === null || i === 0 ? filtered.length - 1 : i - 1,
+    );
+  const nextPhoto = () =>
+    setLightboxIndex((i) => (i === null ? 0 : (i + 1) % filtered.length));
 
   const current = lightboxIndex !== null ? filtered[lightboxIndex] : null;
 
   return (
     <Layout>
+      <Seo
+        title="Event gallery | Unstop Igniters Club"
+        path="/gallery"
+        description="Explore club event photos and videos."
+      />
       <Helmet>
         <title>Events Gallery — Unstop Igniters Club</title>
-        <meta name="description" content="Photos from Unstop Igniters Club events — workshops, hackathons, seminars, and more." />
+        <meta
+          name="description"
+          content="Photos from Unstop Igniters Club events — workshops, hackathons, seminars, and more."
+        />
       </Helmet>
 
       {/* Header */}
@@ -89,6 +108,7 @@ const Gallery = () => {
             <div className="relative flex-1 md:max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Search gallery"
                 placeholder="Search gallery..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -103,7 +123,10 @@ const Gallery = () => {
               {albums.map((album) => (
                 <button
                   key={album}
-                  onClick={() => { setActiveAlbum(album); setLightboxIndex(null); }}
+                  onClick={() => {
+                    setActiveAlbum(album);
+                    setLightboxIndex(null);
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
                     activeAlbum === album
                       ? "border-primary bg-primary text-primary-foreground"
@@ -125,41 +148,41 @@ const Gallery = () => {
           {isLoading ? (
             <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4 [&>*]:mb-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="aspect-square animate-pulse break-inside-avoid rounded-2xl bg-muted" />
+                <div
+                  key={i}
+                  className="aspect-square animate-pulse break-inside-avoid rounded-2xl bg-muted"
+                />
               ))}
             </div>
           ) : error ? (
             <div className="rounded-2xl border bg-card p-12 text-center text-red-500">
-              <p>Failed to load gallery: {error.message}</p>
+              <p>Gallery unavailable. Please try again later.</p>
             </div>
           ) : filtered && filtered.length > 0 ? (
             <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4 [&>*]:mb-4">
               {filtered.map((photo, index) => (
                 <button
+                  aria-label={photo.caption || photo.album}
                   key={photo.id}
                   onClick={() => openLightbox(index)}
                   className="group relative block w-full break-inside-avoid overflow-hidden rounded-2xl border bg-muted shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   {photo.mediaType === "video" ? (
                     <video
+                      data-fallback="/images/generated/gallery.svg"
                       src={photo.mediaUrl}
-                      className="w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       muted
                       loop
-                      autoPlay
+                      preload="metadata"
                       playsInline
                     />
                   ) : (
-                    <img
+                    <Art
+                      fallback="/images/generated/gallery.svg"
                       src={photo.mediaUrl}
-                      alt={photo.caption ?? "Gallery photo"}
-                      className="w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                      onError={(e) => {
-                        const img = e.currentTarget as HTMLImageElement;
-                        img.onerror = null;
-                        img.src = FALLBACK_IMAGE;
-                      }}
+                      alt={photo.caption || photo.album}
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   )}
 
@@ -167,7 +190,9 @@ const Gallery = () => {
                   <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 via-black/0 to-black/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                     <div className="w-full p-3 text-left">
                       {photo.caption && (
-                        <p className="truncate text-sm font-medium text-white">{photo.caption}</p>
+                        <p className="truncate text-sm font-medium text-white">
+                          {photo.caption}
+                        </p>
                       )}
                       <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
                         <Folder className="h-2.5 w-2.5" />
@@ -206,7 +231,10 @@ const Gallery = () => {
                 <Button
                   variant="outline"
                   className="mt-4"
-                  onClick={() => { setSearch(""); setActiveAlbum("All"); }}
+                  onClick={() => {
+                    setSearch("");
+                    setActiveAlbum("All");
+                  }}
                 >
                   Clear Filters
                 </Button>
@@ -219,25 +247,38 @@ const Gallery = () => {
       {/* Lightbox */}
       {current && (
         <Dialog open onOpenChange={closeLightbox}>
-          <DialogContent className="max-w-4xl border-0 bg-black p-0">
+          <DialogContent
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") prevPhoto();
+              if (e.key === "ArrowRight") nextPhoto();
+            }}
+            aria-describedby={undefined}
+            className="max-w-4xl border-0 bg-black p-0"
+          >
+            <DialogTitle className="sr-only">
+              {current.caption || current.album}
+            </DialogTitle>
             <div className="relative">
               {current.mediaType === "video" ? (
                 <video
+                  data-fallback="/images/generated/gallery.svg"
                   src={current.mediaUrl}
                   className="max-h-[80vh] w-full object-contain"
                   controls
-                  autoPlay
+                  preload="metadata"
                 />
               ) : (
-                <img
+                <Art
+                  fallback="/images/generated/gallery.svg"
                   src={current.mediaUrl}
-                  alt={current.caption ?? ""}
+                  alt={current.caption || current.album}
                   className="max-h-[80vh] w-full object-contain"
                 />
               )}
 
               {/* Close */}
               <button
+                aria-label="Close gallery"
                 onClick={closeLightbox}
                 className="absolute right-3 top-3 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
               >
@@ -245,6 +286,7 @@ const Gallery = () => {
               </button>
               {/* Prev */}
               <button
+                aria-label="Previous photo"
                 onClick={prevPhoto}
                 className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-3 text-white transition-colors hover:scale-110 hover:bg-black/70"
               >
@@ -252,6 +294,7 @@ const Gallery = () => {
               </button>
               {/* Next */}
               <button
+                aria-label="Next photo"
                 onClick={nextPhoto}
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-3 text-white transition-colors hover:scale-110 hover:bg-black/70"
               >
@@ -261,19 +304,22 @@ const Gallery = () => {
               {/* Caption / meta */}
               <div className="bg-black/80 p-4 text-white">
                 {current.caption && (
-                  <p className="text-sm font-semibold text-white/90">{current.caption}</p>
+                  <p className="text-sm font-semibold text-white/90">
+                    {current.caption}
+                  </p>
                 )}
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
                   <span className="inline-flex items-center gap-1">
                     <Folder className="h-3 w-3" />
                     {current.album}
                   </span>
-                  {current.createdAt && (
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      {format(new Date(current.createdAt), "MMMM d, yyyy")}
-                    </span>
-                  )}
+                  {current.createdAt &&
+                    Number.isFinite(Date.parse(current.createdAt)) && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {format(new Date(current.createdAt), "MMMM d, yyyy")}
+                      </span>
+                    )}
                   <Badge variant="secondary" className="text-[10px]">
                     {lightboxIndex! + 1} / {filtered.length}
                   </Badge>

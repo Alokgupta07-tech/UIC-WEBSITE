@@ -1,12 +1,13 @@
+import {EventGuide} from "@/components/EventGuide"
 /**
  * Contest Event Page - Main Vibe Coding Contest page
- * 
+ *
  * Renders ALL sections unconditionally (never hides sections because of 0 data).
  * "Your Contest Status" card covers 100% of user states and never renders blank.
  */
 
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import {club} from "@/content";import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getEventById } from "@/services/events";
 import { useAuth } from "@/hooks/useAuth";
@@ -75,23 +76,11 @@ function isContestActive(event: { contestStatus?: string | null; isSubmissionsOp
 }
 
 // ---------------------------------------------------------------------------
-// 7-Step Workflow Items
-// ---------------------------------------------------------------------------
-const WORKFLOW_STEPS = [
-  { icon: Globe, label: "Register on Unstop", desc: "Sign up on Unstop to get started" },
-  { icon: ShieldCheck, label: "Verify Eligibility", desc: "Confirm your registration" },
-  { icon: Rocket, label: "Submit Live Website", desc: "Share your best project" },
-  { icon: Eye, label: "Explore Gallery", desc: "Browse peer submissions" },
-  { icon: Star, label: "Rate Peer Websites", desc: "Give 1–5 ★ ratings" },
-  { icon: Share2, label: "Request Ratings", desc: "Share your project link" },
-  { icon: Trophy, label: "Top 5 Leaderboard", desc: "Climb the rankings" },
-];
-
 export default function ContestEvent() {
-  const { id } = useParams<{ id: string }>();
+  const {id:slug}=useParams<{id:string}>();const id=club.events.find(e=>e.slug===slug)?.id||slug;
   const navigate = useNavigate();
   const { user } = useAuth();
-  
+
   const [showSubmissionForm, setShowSubmissionForm] = useState(false);
   const [showRatingDialog, setShowRatingDialog] = useState(false);
   const [showRequestRatingsDialog, setShowRequestRatingsDialog] = useState(false);
@@ -135,17 +124,17 @@ export default function ContestEvent() {
   const isPending = normalizeStatus(participant?.verificationStatus) === "pending";
   const isRejected = normalizeStatus(participant?.verificationStatus) === "rejected";
   const hasSubmitted = !!userSubmission;
-  
+
   const submissionsOpen = !!event.isSubmissionsOpen || normalizeStatus(event.contestStatus) === "submissions_open";
   const ratingsOpen = !!event.isRatingsOpen || normalizeStatus(event.contestStatus) === "ratings_open";
-  
+
   const canSubmit = isVerified && submissionsOpen;
   const canRate = isVerified && ratingsOpen;
   const canEdit = hasSubmitted && (canSubmit || userSubmission?.adminOverrideEditAllowed);
 
-  const externalUrl = event.externalRegistrationUrl || event.unstopRegistrationLink || null;
+  const externalUrl = event.unstopRegistrationLink || null;
 
-  const shareUrl = typeof window !== "undefined" 
+  const shareUrl = typeof window !== "undefined"
     ? `${window.location.origin}/events/${id}#gallery`
     : "";
 
@@ -220,9 +209,9 @@ export default function ContestEvent() {
             <h1 className="text-4xl font-bold">{event.title}</h1>
           </div>
           <p className="text-lg text-muted-foreground max-w-3xl">
-            {event.description || "Submit your best website project and compete with fellow developers. Build, rate, and win!"}
+            {event.description || event.shortDescription}
           </p>
-          
+
           {/* Contest Status Badge */}
           <div className="flex flex-wrap items-center gap-3">
             <Badge variant="outline" className="text-sm">
@@ -261,97 +250,8 @@ export default function ContestEvent() {
           </div>
         </div>
 
-        {/* ================================================================
-            SECTION 2: How It Works — 7-Step Visual Workflow
-            ================================================================ */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5" />
-              How It Works
-            </CardTitle>
-            <CardDescription>Follow these 7 steps to participate and compete</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4">
-              {WORKFLOW_STEPS.map((step, i) => {
-                const Icon = step.icon;
-                return (
-                  <div key={i} className="relative flex flex-col items-center text-center p-3 rounded-xl bg-muted/50 hover:bg-muted transition-colors">
-                    <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10 text-primary mb-2">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <span className="text-xs font-bold text-primary mb-1">Step {i + 1}</span>
-                    <span className="text-sm font-medium leading-tight">{step.label}</span>
-                    <span className="text-xs text-muted-foreground mt-1 leading-tight">{step.desc}</span>
-                    {i < WORKFLOW_STEPS.length - 1 && (
-                      <ArrowRight className="hidden lg:block absolute -right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/40" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ================================================================
-            SECTION 3: Rules & Eligibility
-            ================================================================ */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ScrollText className="h-5 w-5" />
-              Rules & Eligibility
-            </CardTitle>
-            <CardDescription>Please read and follow these rules to participate</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid sm:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <h4 className="font-semibold text-sm uppercase tracking-wide text-primary">Submission Rules</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                    Submit a <strong>valid, publicly accessible HTTPS URL</strong> to your live website
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                    Each participant may submit <strong>one website</strong> per contest
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                    The website must be your own original work
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                    Provide an optional GitHub/GitLab repository URL for source code
-                  </li>
-                </ul>
-              </div>
-              <div className="space-y-3">
-                <h4 className="font-semibold text-sm uppercase tracking-wide text-primary">Rating Rules</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <Star className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
-                    Rate each peer website on a scale of <strong>1–5 stars</strong>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
-                    You <strong>cannot rate your own</strong> submission
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Star className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
-                    Each participant can rate each submission <strong>only once</strong>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Trophy className="h-4 w-4 text-yellow-500 mt-0.5 flex-shrink-0" />
-                    <strong>Top 5</strong> ranked by average rating, then rating count, then submission time
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <EventGuide event={event} link={externalUrl}/>
+        {event.venue && <p className="text-sm text-muted-foreground">Venue · {event.venue}</p>}
 
         {/* ================================================================
             SECTION 4: Your Contest Status (NEVER BLANK)
@@ -373,7 +273,7 @@ export default function ContestEvent() {
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    Sign in to register, verify your Unstop registration, submit your website, and rate peer projects.
+                    Sign in to view your participation status and available activities.
                   </AlertDescription>
                 </Alert>
                 <div className="flex flex-wrap gap-3">
@@ -627,7 +527,7 @@ export default function ContestEvent() {
             SECTION 5: Top 5 Websites — Vibe Coding Contest (ALWAYS VISIBLE)
             ================================================================ */}
         <Separator />
-        <ContestLeaderboard entries={leaderboard || []} isLoading={leaderboardLoading} />
+        {event.isLeaderboardPublished && <ContestLeaderboard entries={leaderboard || []} isLoading={leaderboardLoading} />}
 
         {/* ================================================================
             SECTION 6: Participant Websites Gallery & Peer Rating
@@ -641,7 +541,7 @@ export default function ContestEvent() {
                 Explore all submitted projects and rate them
               </p>
             </div>
-            
+
             {canRate && (
               <Alert>
                 <Star className="h-4 w-4" />
@@ -650,7 +550,7 @@ export default function ContestEvent() {
                 </AlertDescription>
               </Alert>
             )}
-            
+
             <ContestGallery
               submissions={submissions || []}
               currentUserId={user?.id}

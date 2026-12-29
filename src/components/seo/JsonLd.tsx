@@ -19,7 +19,7 @@ export function organizationJsonLd() {
     description:
       "Official Unstop Igniters Club at SRM University AP — events, workshops, competitions, and community activities.",
     url: siteUrl,
-    logo: `${siteUrl}/favicon.ico`,
+    logo: `${siteUrl}/favicon.jpg`,
     sameAs: [] as string[],
   };
 }
@@ -43,7 +43,7 @@ export function useOrganizationJsonLd() {
     description:
       "Official Unstop Igniters Club at SRM University AP — events, workshops, competitions, and community activities.",
     url: siteUrl,
-    logo: `${siteUrl}/favicon.ico`,
+    logo: `${siteUrl}/favicon.jpg`,
     sameAs,
   };
 }

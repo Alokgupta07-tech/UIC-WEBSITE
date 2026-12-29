@@ -32,3 +32,8 @@ supabase/.temp/
 
 # TypeScript build artifacts
 *.tsbuildinfo
+
+visual-results/
+.fixture/
+.vercel
+.env*

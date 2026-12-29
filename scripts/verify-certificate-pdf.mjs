@@ -36,7 +36,15 @@ const server = await createServer({
   logLevel: "error",
 });
 
+const {WINNER_PLACES, winnerPlace, winnerConflict, getDefaultRecipientCategory} = await server.ssrLoadModule("/src/lib/certificateRoles.ts");
+if(WINNER_PLACES.length!==5)throw Error("Expected five placements");
+for (const p of WINNER_PLACES){
+ if(getDefaultRecipientCategory(p.id)!=="winner"||winnerPlace(p.name)?.id!==p.id)throw Error("Invalid placement");
+ const row={role:p.name,recipientCategory:"winner",status:"issued"};
+ if(!winnerConflict([row],p.name,"winner")||winnerConflict([{...row,status:"revoked"}],p.name,"winner"))throw Error("Invalid duplicate check");
+}
 const cases = [
+ ...WINNER_PLACES.map(p=>[p.id,{recipientCategory:"winner",role:p.name,customTitle:p.defaultTitle,certificateType:p.defaultCertificateType,contributionSummary:p.contributionTemplate.replace("{event}","Test Event")}]),
   ["participant-normal", { recipientCategory: "participant", certificateType: "Participation", recipientName: "Aarav Kumar", eventTitle: "UIC Innovation Summit" }],
   ["participant-long-unicode", { recipientCategory: "participant", certificateType: "Participation", recipientName: "Dr. Ananya Müller–Rao with an exceptionally long full name", eventTitle: "International Student Innovation and Entrepreneurship Conference 2026", contributionSummary: "Recognized for active participation, thoughtful collaboration, and meaningful contributions during the event." }],
   ["winner", { recipientCategory: "winner", certificateType: "Achievement", recipientName: "R. S. Keerthana", eventTitle: "Campus Innovation Challenge", role: "First Place Winner" }],

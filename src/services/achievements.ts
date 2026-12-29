@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { connected, supabase } from "@/integrations/supabase/client";
 
 const db = supabase as unknown as SupabaseClient;
 
@@ -21,6 +21,7 @@ export interface Achievement extends AchievementInput {
 }
 
 export async function listAchievements(publishedOnly = true): Promise<Achievement[]> {
+  if (!connected) return [];
   let q = db.from("achievements").select("*, events(title)").order("event_id").order("rank", { nullsFirst: false });
   if (publishedOnly) q = q.eq("published", true);
   const { data, error } = await q;
@@ -40,6 +41,7 @@ export async function deleteAchievement(id: string) {
 }
 
 export async function listEventOptions() {
+  if (!connected) return [];
   const { data, error } = await db.from("events").select("id, title").order("title");
   if (error) throw error;
   return data as { id: string; title: string }[];

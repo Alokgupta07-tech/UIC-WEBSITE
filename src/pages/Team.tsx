@@ -30,11 +30,9 @@ const Team = () => {
     queryFn: getActiveTeam,
   });
 
-  console.log("Team:", teamMembers, error);
 
-  if (error) {
-    console.error("Team Error:", error.message);
-  }
+
+
 
   const roles = useMemo(() => {
     if (!teamMembers) return [];
@@ -89,7 +87,7 @@ const Team = () => {
             <div className="relative flex-1 md:max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search by name, role, or skill..."
+                aria-label="Search team" placeholder="Search by name, role, or skill..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-10"
@@ -132,7 +130,7 @@ const Team = () => {
             </div>
           ) : error ? (
             <div className="rounded-2xl border bg-card p-12 text-center text-red-500">
-              <p>Failed to load team members: {error.message}</p>
+              <p>Team directory unavailable. Please try again later.</p>
             </div>
           ) : filteredMembers && filteredMembers.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

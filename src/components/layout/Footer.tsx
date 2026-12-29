@@ -6,18 +6,22 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { getSettings } from "@/services/settings";
-import { supabase } from "@/integrations/supabase/client";
+import { contact } from "@/content";
+import { connected, supabase } from "@/integrations/supabase/client";
 
 const footerLinks = {
   explore: [
-    { name: "Events",  href: "/events" },
-    { name: "Team",    href: "/team" },
+    { name: "Events", href: "/events" },
+    { name: "Team", href: "/team" },
     { name: "Gallery", href: "/gallery" },
-    { name: "About",   href: "/about" },
+    {name:"Certified students",href:"/certified-students"},{name:"Achievements",href:"/achievements"},
+    { name: "About", href: "/about" },
   ],
   connect: [
-    { name: "Contact",  href: "/contact" },
-    { name: "Join Us",  href: "/auth" },
+    { name: "Terms of Service", href: "/terms" },
+    { name: "Privacy", href: "/privacy" },
+    { name: "Contact", href: "/contact" },
+    { name: "Join Us", href: "/auth" },
   ],
 };
 
@@ -32,16 +36,26 @@ export function Footer() {
   });
 
   const socialLinks = [
-    { icon: Instagram, href: settings?.social.instagram ?? "#", label: "Instagram" },
-    { icon: Linkedin, href: settings?.social.linkedin ?? "#", label: "LinkedIn" },
-  ].filter((s) => s.href && s.href !== "#");
+    {
+      icon: Instagram,
+      href: settings?.social.instagram ?? "",
+      label: "Instagram",
+    },
+    {
+      icon: Linkedin,
+      href: settings?.social.linkedin ?? "",
+      label: "LinkedIn",
+    },
+  ].filter((s) => s.href);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
     setIsSubscribing(true);
     try {
-      const { error } = await supabase.from("newsletter_subscribers").insert({ email });
+      const { error } = await supabase
+        .from("newsletter_subscribers")
+        .insert({ email: email.trim().toLowerCase() });
       if (error && error.code === "23505") {
         toast.info("You're already subscribed!");
       } else if (error) {
@@ -68,12 +82,15 @@ export function Footer() {
                 <Flame className="h-6 w-6 text-primary-foreground" />
               </div>
               <div className="flex flex-col">
-                <span className="text-lg font-bold leading-tight">Unstop Igniters</span>
+                <span className="text-lg font-bold leading-tight">
+                  Unstop Igniters
+                </span>
                 <span className="text-xs text-muted-foreground">Club</span>
               </div>
             </Link>
             <p className="text-sm text-muted-foreground">
-              Empowering students to innovate, compete, and grow through exciting opportunities on Unstop.
+              Empowering students to innovate, compete, and grow through
+              exciting opportunities on Unstop.
             </p>
             {/* Social Links */}
             <div className="flex gap-3 flex-wrap">
@@ -94,11 +111,16 @@ export function Footer() {
 
           {/* Explore */}
           <div>
-            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">Explore</h4>
+            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">
+              Explore
+            </h4>
             <ul className="space-y-2">
               {footerLinks.explore.map((link) => (
                 <li key={link.href}>
-                  <Link to={link.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  <Link
+                    to={link.href}
+                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
                     {link.name}
                   </Link>
                 </li>
@@ -108,11 +130,16 @@ export function Footer() {
 
           {/* Connect */}
           <div>
-            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">Connect</h4>
+            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">
+              Connect
+            </h4>
             <ul className="space-y-2">
               {footerLinks.connect.map((link) => (
                 <li key={link.href}>
-                  <Link to={link.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  <Link
+                    to={link.href}
+                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
                     {link.name}
                   </Link>
                 </li>
@@ -121,41 +148,58 @@ export function Footer() {
             <div className="mt-4 space-y-2">
               <div className="flex items-start gap-2 text-sm text-muted-foreground">
                 <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>Contact details are configured in the Supabase settings table.</span>
+                <span>{contact}</span>
               </div>
             </div>
           </div>
 
-          {/* Newsletter */}
-          <div>
-            <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">Stay Updated</h4>
-            <p className="mb-4 text-sm text-muted-foreground">
-              Subscribe for the latest events and opportunities.
-            </p>
-            <form className="flex gap-2" onSubmit={handleSubscribe}>
-              <Input
-                type="email"
-                placeholder="Your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-9"
-                required
-              />
-              <Button type="submit" size="sm" className="bg-gradient-to-r from-primary to-secondary" disabled={isSubscribing}>
-                {isSubscribing ? "..." : "Go"}
-              </Button>
-            </form>
-          </div>
+          {connected ? (
+            <div>
+              <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider">
+                Stay Updated
+              </h4>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Subscribe for the latest events and opportunities.
+              </p>
+              <form className="flex gap-2" onSubmit={handleSubscribe}>
+                <Input
+                  aria-label="Newsletter email"
+                  type="email"
+                  placeholder="Your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-9"
+                  required
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="bg-gradient-to-r from-primary to-secondary"
+                  disabled={isSubscribing}
+                >
+                  {isSubscribing ? "..." : "Go"}
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <Link to="/contact">Get in touch →</Link>
+          )}
         </div>
 
         {/* Bottom Bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t pt-8 md:flex-row">
           <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Unstop Igniters Club. All rights reserved.
+            © {new Date().getFullYear()} Unstop Igniters Club. All rights
+            reserved.
           </p>
           <p className="text-sm text-muted-foreground">
             Powered by{" "}
-            <a href="https://unstop.com" target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+            <a
+              href="https://unstop.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary hover:underline"
+            >
               Unstop
             </a>
           </p>

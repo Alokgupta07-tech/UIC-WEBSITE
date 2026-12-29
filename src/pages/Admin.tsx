@@ -1,3 +1,4 @@
+import { AchievementsPanel } from "@/components/admin/AchievementsPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
@@ -21,7 +22,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Plus, Settings, Image, CalendarPlus, Users, Pencil, Shield, Eye, EyeOff, Crown, UploadCloud, Play, X, Folder, Ticket, Download, Printer, Award, Trophy } from "lucide-react";
 import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
 import { CertifiedStudentsPanel } from "@/components/admin/CertifiedStudentsPanel";
-import { AchievementsPanel } from "@/components/admin/AchievementsPanel";
 import { AttendancePanel } from "@/components/admin/AttendancePanel";
 import { ContestAdmin } from "@/components/admin/ContestAdmin";
 import { getSettings, updateSettings } from "@/services/settings";
@@ -29,7 +29,7 @@ import { getAllEventsAdmin } from "@/services/events";
 import { getAllTeamAdmin, createTeamMember, updateTeamMember, deleteTeamMember } from "@/services/team";
 import { getAdmins, getAllUsers, promoteToAdmin, removeAdmin } from "@/services/userManagement";
 import { getGallery, createGalleryItem, deleteGalleryItem, uploadFile, detectMediaType } from "@/services/gallery";
-import { isSuperAdmin } from "@/config/superAdmin";
+
 import type { TeamMember, ClubEvent, EventGalleryItem, MediaType } from "@/types";
 import type { TeamInput } from "@/services/team";
 
@@ -50,7 +50,7 @@ const FALLBACK_IMAGE =
 const Admin = () => {
   const { user, loading } = useAuth();
   const userId = user?.id ?? null;
-  const userEmail = user?.email ?? null;
+
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isAdmin, setIsAdmin] = useState(false);
@@ -93,21 +93,6 @@ const Admin = () => {
 
         const hasRole = data && data.length > 0;
 
-        // Auto-recovery: if this is the super admin email but role is missing, restore it
-        if (!hasRole && isSuperAdmin(userEmail)) {
-          await supabase
-            .from("user_roles")
-            .upsert(
-              { user_id: userId, role: "super_admin" },
-              { onConflict: "user_id,role", ignoreDuplicates: true }
-            );
-          if (active) {
-            setIsAdmin(true);
-            setCheckingRole(false);
-          }
-          return;
-        }
-
         if (!active) {
           return;
         }
@@ -135,7 +120,7 @@ const Admin = () => {
     return () => {
       active = false;
     };
-  }, [userId, userEmail, loading, navigate]);
+  }, [userId, loading, navigate]);
 
   // --- Site Settings ---
   const { data: settings } = useQuery({
@@ -555,7 +540,7 @@ const Admin = () => {
   // --- Attendance (Moved to AttendancePanel) ---
 
   // Whether the currently logged-in user is the super admin
-  const currentUserIsSuperAdmin = isSuperAdmin(user?.email);
+  const currentUserIsSuperAdmin = Boolean(admins?.some(row=>row.userId===userId&&row.role==="super_admin"));
 
   const getRoleBadgeVariant = (role: string | null) => {
     switch (role) {
@@ -584,13 +569,15 @@ const Admin = () => {
     <Layout>
       <Helmet><title>Admin Panel — Unstop Igniters Club</title></Helmet>
       <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">Admin Panel</h1>
-          <p className="text-muted-foreground">Manage site content, events, and gallery</p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 px-6 py-8 text-white shadow-sm">
+          <div><p className="mb-2 text-xs font-bold uppercase tracking-[.18em] text-violet-200">Unstop Igniters Club</p>
+          <h1 className="text-3xl font-bold tracking-tight">Admin dashboard</h1>
+          <p className="mt-2 text-sm text-indigo-100">Manage events, members and certificates for SRM University AP.</p></div>
+          <div className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm"><Shield size={16}/>{currentUserIsSuperAdmin?"Super admin":"Administrator"}</div>
         </div>
 
-        <Tabs defaultValue="settings">
-          <TabsList className="mb-6 flex-wrap h-auto">
+        <Tabs defaultValue={window.location.hash==="#certificates"?"certificates":"settings"}>
+          <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border p-2">
             <TabsTrigger value="settings"><Settings className="mr-2 h-4 w-4" />Site Settings</TabsTrigger>
             <TabsTrigger value="events"><CalendarPlus className="mr-2 h-4 w-4" />Add Event</TabsTrigger>
             <TabsTrigger value="team"><Users className="mr-2 h-4 w-4" />Team</TabsTrigger>
@@ -598,15 +585,13 @@ const Admin = () => {
             <TabsTrigger value="users"><Shield className="mr-2 h-4 w-4" />User Management</TabsTrigger>
             <TabsTrigger value="attendance"><Ticket className="mr-2 h-4 w-4" />Attendance</TabsTrigger>
             <TabsTrigger value="certificates"><Award className="mr-2 h-4 w-4" />Certificates</TabsTrigger>
-            <TabsTrigger value="certified-students"><Award className="mr-2 h-4 w-4" />Certified Students</TabsTrigger>
             <TabsTrigger value="achievements"><Trophy className="mr-2 h-4 w-4" />Achievements</TabsTrigger>
+            <TabsTrigger value="certified-students"><Award className="mr-2 h-4 w-4" />Certified Students</TabsTrigger>
             <TabsTrigger value="contest"><Trophy className="mr-2 h-4 w-4" />Contest</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="achievements"><AchievementsPanel /></TabsContent>
           {/* Certified Students */}
-          <TabsContent value="achievements">
-            <AchievementsPanel />
-          </TabsContent>
           <TabsContent value="certified-students">
             <CertifiedStudentsPanel />
           </TabsContent>

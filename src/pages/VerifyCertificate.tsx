@@ -133,7 +133,7 @@ const VerifyCertificate = () => {
             {showRecord && (
               <>
                 <Reveal variant="fade-up" delay={0.06}>
-                  <PrintableCertificate data={data} token={token} />
+                  {data.verdict==="verified"&&data.recipientName&&data.eventTitle&&data.certificateNumber&&<PrintableCertificate data={data} token={token} />}
                 </Reveal>
 
                 <Reveal variant="fade-up" delay={0.12}>
@@ -143,7 +143,7 @@ const VerifyCertificate = () => {
                 <Reveal variant="fade-up" delay={0.16}>
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Share is omitted here: this page's own URL is the share link. */}
-                    <CertificateActions data={data} token={token} showShare={false} />
+                    {data.verdict==="verified"&&data.recipientName&&data.eventTitle&&data.certificateNumber&&<CertificateActions data={data} token={token} showShare={false} />}
                     {data.certificateNumber && (
                       <Button
                         variant="ghost"

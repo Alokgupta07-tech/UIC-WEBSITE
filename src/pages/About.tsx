@@ -2,7 +2,14 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import {
-  Target, Users, Trophy, Lightbulb, Heart, GraduationCap, ArrowRight, Quote,
+  Target,
+  Users,
+  Trophy,
+  Lightbulb,
+  Heart,
+  GraduationCap,
+  ArrowRight,
+  Quote,
 } from "lucide-react";
 import { Reveal } from "@/components/shared/Reveal";
 import { Seo } from "@/components/seo/Seo";
@@ -11,18 +18,59 @@ import { seoForPath } from "@/features/seo/seoConfig";
 import { Helmet } from "react-helmet-async";
 
 const values = [
-  { icon: Lightbulb, title: "Innovation", description: "We encourage creative thinking and new ideas to solve real-world challenges." },
-  { icon: Users, title: "Collaboration", description: "We believe in the power of teamwork and collective growth." },
-  { icon: Trophy, title: "Excellence", description: "We strive for the highest standards in everything we do." },
-  { icon: Heart, title: "Inclusivity", description: "We welcome everyone regardless of background or experience level." },
+  {
+    icon: Lightbulb,
+    title: "Innovation",
+    description:
+      "We encourage creative thinking and new ideas to solve real-world challenges.",
+  },
+  {
+    icon: Users,
+    title: "Collaboration",
+    description: "We believe in the power of teamwork and collective growth.",
+  },
+  {
+    icon: Trophy,
+    title: "Excellence",
+    description: "We strive for the highest standards in everything we do.",
+  },
+  {
+    icon: Heart,
+    title: "Inclusivity",
+    description:
+      "We welcome everyone regardless of background or experience level.",
+  },
 ];
 
 const milestones = [
-  { year: "September 2025", event: "Approved & Established", description: "The club was officially approved and established on campus." },
-  { year: "October 2025", event: "Orientation", description: "Welcomed our first batch of students with a grand orientation." },
-  { year: "February 2026", event: "Skill Development Workshop", description: "Hosted a massive workshop with over 1200+ participants." },
-  { year: "April 2026", event: "Buildathon", description: "Our flagship event bringing together the brightest minds to build solutions." },
-  { year: "May 2026", event: "Closing Chapter - 1", description: "The End of the Beginning. Celebrating our growth to 1200+ community members." },
+  {
+    year: "September 2025",
+    event: "Approved & Established",
+    description: "The club was officially approved and established on campus.",
+  },
+  {
+    year: "October 2025",
+    event: "Orientation",
+    description:
+      "Welcomed our first batch of students with a grand orientation.",
+  },
+  {
+    year: "February 2026",
+    event: "Skill Development Workshop",
+    description: "Hosted a massive workshop with over 1200+ participants.",
+  },
+  {
+    year: "April 2026",
+    event: "Buildathon",
+    description:
+      "Our flagship event bringing together the brightest minds to build solutions.",
+  },
+  {
+    year: "May 2026",
+    event: "Closing Chapter - 1",
+    description:
+      "The End of the Beginning. Celebrating our growth to 1200+ community members.",
+  },
 ];
 
 const About = () => {
@@ -49,8 +97,9 @@ const About = () => {
                 </span>
               </h1>
               <p className="text-lg text-muted-foreground md:text-xl">
-                We are a community of ambitious students passionate about learning, competing,
-                and growing together through opportunities on Unstop.
+                We are a community of ambitious students passionate about
+                learning, competing, and growing together through opportunities
+                on Unstop.
               </p>
             </div>
           </Reveal>
@@ -68,10 +117,11 @@ const About = () => {
                 </div>
                 <h2 className="mb-4 text-2xl font-bold">Our Mission</h2>
                 <p className="text-muted-foreground">
-                  To empower students by providing access to workshops, competitions, and networking
-                  opportunities that bridge the gap between academic learning and industry requirements.
-                  We aim to create a supportive environment where every member can discover their
-                  potential and achieve their career goals.
+                  To empower students by providing access to workshops,
+                  competitions, and networking opportunities that bridge the gap
+                  between academic learning and industry requirements. We aim to
+                  create a supportive environment where every member can
+                  discover their potential and achieve their career goals.
                 </p>
               </div>
             </Reveal>
@@ -82,9 +132,10 @@ const About = () => {
                 </div>
                 <h2 className="mb-4 text-2xl font-bold">Our Vision</h2>
                 <p className="text-muted-foreground">
-                  To become the most impactful student community on campus, known for producing
-                  future leaders and innovators. We envision a world where every student has equal
-                  access to opportunities that can transform their careers and lives.
+                  To become the most impactful student community on campus,
+                  known for producing future leaders and innovators. We envision
+                  a world where every student has equal access to opportunities
+                  that can transform their careers and lives.
                 </p>
               </div>
             </Reveal>
@@ -101,18 +152,24 @@ const About = () => {
                 <span className="text-2xl">🚀</span>
                 <span>Official Campus Chapter</span>
               </div>
-              <h2 className="mb-4 text-3xl font-bold md:text-4xl">Powered by Unstop</h2>
+              <h2 className="mb-4 text-3xl font-bold md:text-4xl">
+                Powered by Unstop
+              </h2>
               <p className="mb-6 text-muted-foreground">
-                We are proud to be an official Unstop campus chapter, connecting our members
-                with India's largest ecosystem of 15M+ students, 3000+ companies, and countless
-                opportunities including competitions, internships, and jobs.
+                We are proud to be an official Unstop campus chapter, connecting
+                our members with opportunities including competitions,
+                internships, and jobs.
               </p>
-              <a href="https://unstop.com" target="_blank" rel="noopener noreferrer">
-                <Button variant="outline" className="gap-2">
+              <Button asChild variant="outline" className="gap-2">
+                <a
+                  href="https://unstop.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   Visit Unstop
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </a>
+                </a>
+              </Button>
             </div>
           </Reveal>
         </div>
@@ -123,8 +180,12 @@ const About = () => {
         <div className="container mx-auto px-4">
           <Reveal>
             <div className="mb-12 text-center">
-              <h2 className="mb-4 text-3xl font-bold md:text-4xl">Our Values</h2>
-              <p className="text-muted-foreground">The principles that guide everything we do</p>
+              <h2 className="mb-4 text-3xl font-bold md:text-4xl">
+                Our Values
+              </h2>
+              <p className="text-muted-foreground">
+                The principles that guide everything we do
+              </p>
             </div>
           </Reveal>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -135,7 +196,9 @@ const About = () => {
                     <value.icon className="h-6 w-6 text-primary" />
                   </div>
                   <h3 className="mb-2 text-lg font-semibold">{value.title}</h3>
-                  <p className="text-sm text-muted-foreground">{value.description}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {value.description}
+                  </p>
                 </div>
               </Reveal>
             ))}
@@ -148,8 +211,12 @@ const About = () => {
         <div className="container mx-auto px-4">
           <Reveal>
             <div className="mb-12 text-center">
-              <h2 className="mb-4 text-3xl font-bold md:text-4xl">Our Journey</h2>
-              <p className="text-muted-foreground">Key milestones in our growth story</p>
+              <h2 className="mb-4 text-3xl font-bold md:text-4xl">
+                Our Journey
+              </h2>
+              <p className="text-muted-foreground">
+                Key milestones in our growth story
+              </p>
             </div>
           </Reveal>
           <div className="mx-auto max-w-2xl">
@@ -161,9 +228,15 @@ const About = () => {
                       {index + 1}
                     </div>
                     <div className="rounded-xl border bg-card p-5">
-                      <span className="text-xs font-medium text-primary">{milestone.year}</span>
-                      <h3 className="mt-1 text-lg font-semibold">{milestone.event}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground">{milestone.description}</p>
+                      <span className="text-xs font-medium text-primary">
+                        {milestone.year}
+                      </span>
+                      <h3 className="mt-1 text-lg font-semibold">
+                        {milestone.event}
+                      </h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {milestone.description}
+                      </p>
                     </div>
                   </div>
                 </Reveal>
@@ -199,11 +272,13 @@ const About = () => {
               <p className="mb-6 text-white/80">
                 Join us today and become part of something bigger
               </p>
-              <Link to="/events">
-                <Button size="lg" className="bg-white text-primary hover:bg-white/90">
-                  Explore Events
-                </Button>
-              </Link>
+              <Button
+                asChild
+                size="lg"
+                className="bg-white text-primary hover:bg-white/90"
+              >
+                <Link to="/events">Explore Events</Link>
+              </Button>
             </div>
           </Reveal>
         </div>

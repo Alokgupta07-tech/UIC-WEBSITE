@@ -6,6 +6,8 @@ import { Flame } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Helmet } from "react-helmet-async";
 
+import { Seo } from "@/components/seo/Seo";
+import { googleEnabled } from "@/integrations/supabase/client";
 // Google icon SVG inline
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
@@ -51,16 +53,29 @@ const Auth = () => {
 
   return (
     <Layout>
+      <Seo
+        path="/auth"
+        title="Member sign-in"
+        description="Access the club dashboard"
+        indexable={false}
+      />
       <Helmet>
         <title>Sign In — Unstop Igniters Club</title>
-        <meta name="description" content="Sign in to Unstop Igniters Club with your Google account." />
+        <meta
+          name="description"
+          content="Sign in to Unstop Igniters Club with your Google account."
+        />
       </Helmet>
 
       <div className="container mx-auto flex min-h-[80vh] items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
           {/* Logo */}
           <div className="mb-8 text-center">
-            <Link to="/" className="inline-flex items-center gap-2">
+            <Link
+              aria-label="Unstop Igniters Club home"
+              to="/"
+              className="inline-flex items-center gap-2"
+            >
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary mx-auto">
                 <Flame className="h-8 w-8 text-primary-foreground" />
               </div>
@@ -76,28 +91,29 @@ const Auth = () => {
 
           {/* Sign In Card */}
           <div className="rounded-2xl border bg-card p-8 shadow-lg text-center space-y-6">
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Any Google / Gmail account is accepted.
+            {googleEnabled ? (
+              <Button
+                onClick={signInWithGoogle}
+                size="lg"
+                variant="outline"
+                className="w-full gap-3 h-12 text-base font-medium border-2 hover:bg-muted/50"
+              >
+                <GoogleIcon />
+                Continue with Google
+              </Button>
+            ) : (
+              <p role="status">
+                Member sign-in is currently unavailable. You can still{" "}
+                <Link className="underline" to="/events">
+                  browse events
+                </Link>
+                .
               </p>
-              <p className="text-xs text-muted-foreground">
-                If sign-in is rejected, Google provider access must be enabled in the Supabase dashboard for this project.
-              </p>
-            </div>
-
-            <Button
-              onClick={signInWithGoogle}
-              size="lg"
-              variant="outline"
-              className="w-full gap-3 h-12 text-base font-medium border-2 hover:bg-muted/50"
-            >
-              <GoogleIcon />
-              Continue with Google
-            </Button>
+            )}
 
             <p className="text-xs text-muted-foreground">
               By signing in, you agree to our{" "}
-              <Link to="/about" className="underline hover:text-foreground">
+              <Link to="/terms" className="underline hover:text-foreground">
                 Terms of Service
               </Link>
               .

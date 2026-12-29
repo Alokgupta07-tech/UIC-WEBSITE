@@ -1,5 +1,10 @@
 {
-  "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
-  ]
+ "buildCommand":"VITE_GOOGLE_AUTH=true npm run build",
+ "functions":{"api/event.mjs":{"includeFiles":"dist/index.html"}},
+ "routes":[
+ {"handle":"filesystem"},
+ {"src":"/events/([^/]+)/?$","dest":"/api/event?slug=$1"},
+ {"src":"/(events|gallery|team|achievements|certified-students|resources|about|contact|auth|terms|privacy|admin|dashboard|attendance|verify/certificate(/[^/]+)?)/?$","dest":"/index.html"},
+ {"src":"/(.*)","status":404,"dest":"/index.html"}
+ ]
 }

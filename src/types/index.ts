@@ -41,7 +41,7 @@ export interface EventCategory {
   description?: string | null;
 }
 
-export interface ClubEvent {
+export interface ClubEvent { slug?:string;featured?:boolean;
   id: string;
   title: string;
   description: string | null;
@@ -161,15 +161,15 @@ export interface Profile {
 // Vibe Coding Contest
 // ---------------------------------------------------------------------------
 
-export type ContestStatus = 
-  | 'draft' 
-  | 'published' 
-  | 'verification_open' 
-  | 'submissions_open' 
-  | 'submissions_closed' 
-  | 'ratings_open' 
-  | 'ratings_closed' 
-  | 'results_published' 
+export type ContestStatus =
+  | 'draft'
+  | 'published'
+  | 'verification_open'
+  | 'submissions_open'
+  | 'submissions_closed'
+  | 'ratings_open'
+  | 'ratings_closed'
+  | 'results_published'
   | 'completed';
 
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';
