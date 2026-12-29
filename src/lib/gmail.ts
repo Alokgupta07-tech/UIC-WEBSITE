@@ -23,7 +23,7 @@ export function connect() {
   return new Promise<number>((resolve, reject) => {
     const client = (window as any).google.accounts.oauth2.initTokenClient({
       client_id:
-        "531534231222-v3rnesslf723dhrstb1hhb69qoqole0s.apps.googleusercontent.com",
+        "189617303537-4dgjkf95d6hh13mt4h88in4u0pl7igfl.apps.googleusercontent.com",
       scope: "openid email https://www.googleapis.com/auth/gmail.send",
       include_granted_scopes: false,
       hint: sender,

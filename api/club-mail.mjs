@@ -185,11 +185,11 @@ export default async function handler(req, res) {
     const hints = new Map([
       [
         "SERVICE_DISABLED",
-        "Enable Gmail API in project 531534231222 and allow a few minutes for activation.",
+        "Enable Gmail API in project 189617303537 and allow a few minutes for activation.",
       ],
       [
         "accessNotConfigured",
-        "Check Gmail API activation in project 531534231222.",
+        "Check Gmail API activation in project 189617303537.",
       ],
       ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "Reconnect Gmail and allow sending."],
       ["insufficientPermissions", "Reconnect Gmail and allow sending."],
