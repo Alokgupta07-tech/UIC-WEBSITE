@@ -140,7 +140,6 @@ const paths = [
   "resources",
   "team",
   "achievements",
-  "certified-students",
   "terms",
   "privacy",
   ...club.events

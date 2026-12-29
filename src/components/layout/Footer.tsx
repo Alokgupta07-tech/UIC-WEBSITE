@@ -14,7 +14,7 @@ const footerLinks = {
     { name: "Events", href: "/events" },
     { name: "Team", href: "/team" },
     { name: "Gallery", href: "/gallery" },
-    {name:"Certified students",href:"/certified-students"},{name:"Achievements",href:"/achievements"},
+    {name:"Achievements",href:"/achievements"},
     { name: "About", href: "/about" },
   ],
   connect: [
