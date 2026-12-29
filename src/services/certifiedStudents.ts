@@ -10,16 +10,15 @@ type CertifiedStudentUpdate =
 
 export async function getCertifiedStudents(): Promise<CertifiedStudent[]> {
   if (!connected) return [];
-  const { data, error } = await supabase
-    .from("certified_students")
-    .select("*")
-    .eq("is_active", true)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-
-  return data
+  const rows: CertifiedStudentRow[] = [];
+  for(let start=0;;start+=250){
+    const {data,error}=await supabase.from("certified_students").select("*")
+      .eq("is_active",true).order("display_order").order("created_at",{ascending:false}).order("id").range(start,start+249);
+    if(error)throw error;
+    rows.push(...data);
+    if(data.length<250)break;
+  }
+  return rows
     .filter(
       (r) => r.id && r.name?.trim() && r.event?.trim() && r.achievement?.trim(),
     )

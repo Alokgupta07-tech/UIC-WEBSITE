@@ -113,7 +113,10 @@ function Recognition({ entry, index }: { entry: Entry; index: number }) {
         </div>
       ))}
       {students.map((s) => (
-        <div className="mt-4 border-t pt-3 text-sm" key={s.id}>
+        <div
+          className="mt-4 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-800 dark:text-emerald-200"
+          key={s.id}
+        >
           <strong className="flex gap-2">
             <Award size={18} />
             {s.achievement}
@@ -144,6 +147,8 @@ export default function Achievements() {
   const students = useQuery({
     queryKey: ["certified-students"],
     queryFn: getCertifiedStudents,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: "always",
   });
   const [search, setSearch] = useState("");
   const [event, setEvent] = useState("");
@@ -158,7 +163,7 @@ export default function Achievements() {
             g.title,
             p.name,
             ...p.projects.map((a) => a.project_name),
-            ...p.students.map((s) => s.achievement),
+            ...p.students.map((s) => s.achievement + " " + (s.position ?? "")),
           ].join(" "),
         ).includes(key(search)),
       ),
@@ -229,7 +234,13 @@ export default function Achievements() {
                 <header className={winter ? "event-art winter" : "event-art"}>
                   <div className="relative z-10">
                     <p className="mb-2 text-xs uppercase tracking-widest font-semibold">
-                      {rows.length} {rows.length === 1 ? "student" : "students"}
+                      {rows.length} {rows.length === 1 ? "student" : "students"}{" "}
+                      ·{" "}
+                      {
+                        rows.filter((r) => r.students.length || r.certs.length)
+                          .length
+                      }{" "}
+                      certified
                     </p>
                     <h2 className="text-2xl sm:text-3xl font-bold">{title}</h2>
                   </div>

@@ -1,3 +1,4 @@
+import {syncDirectory} from "@/services/awardDirectory";
 import { AchievementsPanel } from "@/components/admin/AchievementsPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -62,6 +63,17 @@ const Admin = () => {
     siteUrl: "",
     siteOgImage: "",
   });
+
+  useEffect(()=>{
+    if(!isAdmin)return;
+    const refresh=()=>{
+      void queryClient.invalidateQueries({queryKey:["certified-students"]});
+      void queryClient.invalidateQueries({queryKey:["certified-students-admin"]});
+    }
+    window.addEventListener("uic-directory-updated",refresh);
+    void syncDirectory();
+    return ()=>window.removeEventListener("uic-directory-updated",refresh);
+  },[isAdmin,queryClient]);
 
   // Check admin role
   useEffect(() => {
@@ -297,6 +309,7 @@ const Admin = () => {
     },
     onSuccess: () => {
       toast.success("Event deleted!");
+      void syncDirectory();
       queryClient.invalidateQueries({ queryKey: ["events-admin"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
@@ -311,6 +324,7 @@ const Admin = () => {
     },
     onSuccess: (event) => {
       toast.success(event.isPublished ? "Event unpublished!" : "Event published!");
+      void syncDirectory();
       queryClient.invalidateQueries({ queryKey: ["events-admin"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
@@ -340,6 +354,7 @@ const Admin = () => {
       toast.success("Event updated!");
       setEditEventDialogOpen(false);
       setEditingEvent(null);
+      void syncDirectory();
       queryClient.invalidateQueries({ queryKey: ["events-admin"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
@@ -402,6 +417,7 @@ const Admin = () => {
       toast.success("Event created!");
       setEventForm(emptyEventForm);
       queryClient.invalidateQueries({ queryKey: ["events"] });
+      void syncDirectory();
       queryClient.invalidateQueries({ queryKey: ["events-admin"] });
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed to create event."),

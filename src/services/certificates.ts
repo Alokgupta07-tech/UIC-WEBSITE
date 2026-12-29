@@ -1,3 +1,4 @@
+import {syncDirectory} from "./awardDirectory";
 // Supabase query helpers for certificates.
 //
 // Reads are RLS-gated: `getMyCertificates` can only ever return rows belonging
@@ -624,6 +625,7 @@ export async function issueCertificate(
     }
   }
 
+  await syncDirectory(created.id);
   return created;
 }
 
@@ -725,6 +727,7 @@ export async function updateCertificate(
     .single();
 
   if (error) throw error;
+  await syncDirectory(id);
   return mapSingleCertificate(data as unknown as CertificateRow);
 }
 
@@ -737,6 +740,7 @@ export async function setCertificateStatus(
 ): Promise<void> {
   const { error } = await supabase.from("certificates").update({ status }).eq("id", id);
   if (error) throw error;
+  await syncDirectory(id);
 
   if (adminId) {
     try {
@@ -808,6 +812,7 @@ export async function reissueCertificate(
 export async function deleteCertificate(id: string): Promise<void> {
   const { error } = await supabase.from("certificates").delete().eq("id", id);
   if (error) throw error;
+  await syncDirectory(id);
 }
 
 /** Increment certificate download count */
