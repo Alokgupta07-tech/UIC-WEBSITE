@@ -1,3 +1,4 @@
+import {manual} from "@/lib/clubMail.mjs";
 import {syncDirectory} from "./awardDirectory";
 // Supabase query helpers for certificates.
 //
@@ -202,7 +203,7 @@ function mapCertificate(row: CertificateRow): Certificate {
 
     templateKey: row.template_key ?? "royal-sapphire",
 
-    emailStatus: toEmailStatus(row.email_status),
+    emailStatus: manual(row.certificate_number) ? "skipped" : toEmailStatus(row.email_status),
     emailSentAt: row.email_sent_at ?? null,
     emailError: row.email_error ?? null,
 
@@ -888,12 +889,12 @@ export async function getCertificateEmailLogs(certificateId?: string): Promise<C
 
 /**
  * Send or re-send certificate via Email.
- * Attempts Supabase Edge Function `send-certificate-email`.
+ * Sends one personalized message through the authenticated club endpoint.
  * Missing email infrastructure is a failure; never report simulated delivery as sent.
  */
 export async function sendCertificateEmail(
   certificate: Certificate,
-  options: { testRecipientEmail?: string } = {}
+  options: { testRecipientEmail?: string; note?: string; project?: string } = {}
 ): Promise<{ success: boolean; message: string }> {
   if (!certificate.recipientEmail) {
     throw new Error("Recipient does not have an email address specified.");
@@ -945,26 +946,13 @@ export async function sendCertificateEmail(
     }
     const pdfBase64 = btoa(pdfBinary);
 
-    const { data, error } = await supabase.functions.invoke("send-certificate-email", {
-      body: {
-        certificateId: certificate.id,
-        recipientEmail: certificate.recipientEmail,
-        recipientName: certificate.recipientName,
-        eventTitle: certificate.eventTitle,
-        certificateNumber: certificate.certificateNumber,
-        verifyUrl: buildVerificationUrl(certificate.verificationToken),
-        role: certificate.role,
-        team: certificate.team,
-        customTitle: certificate.customTitle,
-        attachment: {
-          filename: `${certificate.certificateNumber}.pdf`,
-          content: pdfBase64,
-        },
-        testRecipientEmail: testRecipientEmail || null,
-      },
-    });
-
-    if (error) throw error;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)throw Error("Sign in again.");
+    const response=await fetch("/api/club-mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({
+      id:certificate.id,number:certificate.certificateNumber,recipient:certificate.recipientEmail,name:certificate.recipientName,event:certificate.eventTitle,role:certificate.role??null,pdf:pdfBase64,test:testRecipientEmail,note:options.note,project:options.project
+    })});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||"Check the sender configuration.");
     if (data?.success !== true || !data?.messageId) {
       throw new Error("The email provider did not accept the message.");
     }

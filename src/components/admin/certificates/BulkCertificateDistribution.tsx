@@ -1,3 +1,4 @@
+import {eligible as canSend} from "@/lib/clubMail.mjs";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -90,7 +91,7 @@ export function BulkCertificateDistribution({ certificates, onComplete }: BulkCe
       certificate.status === "issued" &&
       Boolean(certificate.recipientCategory) &&
       Boolean(certificate.recipientEmail && EMAIL_PATTERN.test(certificate.recipientEmail)) &&
-      certificate.emailStatus !== "sent"
+      canSend(certificate)
     );
     return { invalid, alreadySent, revoked, unclassified, eligible };
   }, [certificates]);
@@ -171,7 +172,7 @@ export function BulkCertificateDistribution({ certificates, onComplete }: BulkCe
     setIsSending(true);
     setProgress({ complete: 0, failed: 0 });
     const retryIds = new Set(failedInHistory.map((r) => r.certificateId));
-    const retryTargets = certificates.filter((c) => retryIds.has(c.id) && c.status === "issued" && c.emailStatus !== "sent");
+    const retryTargets = certificates.filter((c) => retryIds.has(c.id) && c.status === "issued" && canSend(c));
     let complete = 0;
     let failed = 0;
     const results: DeliveryResult[] = [];
@@ -303,7 +304,7 @@ export function BulkCertificateDistribution({ certificates, onComplete }: BulkCe
                       </div>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input type="email" value={testAddress} onChange={(event) => setTestAddress(event.target.value)} placeholder="Admin test email address" aria-label="Test email address" />
+                      <Input type="email" value={testAddress} onChange={(event) => setTestAddress(event.target.value)} placeholder="Club or signed-in admin email" aria-label="Test email address" />
                       <Button type="button" variant="outline" disabled={isSending || report.eligible.length === 0} onClick={() => void sendTest()}>
                         <Send className="mr-2 h-4 w-4" /> Send test
                       </Button>

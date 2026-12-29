@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import handler from "../api/club-mail.mjs";
+import {eligible,compose,sender} from "../src/lib/clubMail.mjs";
+const c={id:"sample",role:"1st Place / Champion",category:"winner",event:"Test event",name:"Test Student",recipient:"test@example.com",number:"UIC-2027-00001",pdf:"JVBERi0xLjQ=",project:"Game",note:"<script>example</script>",type:"Certificate of Achievement",token:"test"}
+const draft=compose(c)
+assert(draft.html.includes("&lt;script&gt;")&&draft.subject.includes("Game")&&draft.html.includes("Team Unstop Igniters Club"))
+for(const status of ["sent","sending","skipped"])assert(!eligible({status:"issued",emailStatus:status,recipientEmail:c.recipient}))
+for(let i=23;i<=27;i++)assert(!eligible({status:"issued",emailStatus:"pending",certificateNumber:"UIC-2026-000"+i,recipientEmail:c.recipient}))
+Object.assign(process.env,{VITE_SUPABASE_URL:"https://mock.invalid",VITE_SUPABASE_PUBLISHABLE_KEY:"test",RESEND_API_KEY:"mock"})
+let state="pending",messages=[],admin=true
+globalThis.fetch=async(url,options={})=>{
+ const path=new URL(url).pathname
+ const json=x=>Response.json(x)
+ if(path==="/auth/v1/user")return json({id:"admin",email:sender})
+ if(path.endsWith("/user_roles"))return json(admin?[{role:"admin"}]:[])
+ if(path.endsWith("/certificates")){
+ if(options.method==="PATCH"){
+ const next=JSON.parse(options.body).email_status
+ if(next==="sending"&&state!=="pending")return json([])
+ state=next
+ return json([{id:c.id}])
+ }
+ return json({status:"issued",certificate_number:c.number,recipient_email:c.recipient,recipient_name:c.name,events:{title:c.event},role:c.role,recipient_category:c.category,certificate_type:c.type,verification_token:c.token})
+ }
+ if(path==="/emails"){messages.push(JSON.parse(options.body));return json({id:"mock"})}
+ throw Error("Unexpected request")
+}
+async function send(body){
+ let code=200
+ await handler({method:"POST",headers:{authorization:"Bearer mock"},body},{setHeader(){},status(n){code=n;return this},json(){}})
+ return code
+}
+admin=false;assert.equal(await send(c),403);admin=true
+assert.equal(await send({...c,recipient:"other@example.org"}),409)
+assert.equal(await send({...c,test:sender}),200);assert.equal(state,"pending")
+assert.equal(await send(c),200);assert.equal(state,"sent")
+assert.equal(await send(c),409)
+assert.deepEqual(messages.map(m=>m.to),[[sender],[c.recipient]])
+assert.equal(messages[1].attachments[0].content,c.pdf)
+console.log("Mock send, attachment, role, recipient and duplicate checks passed")

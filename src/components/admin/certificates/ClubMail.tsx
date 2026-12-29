@@ -1,0 +1,247 @@
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Mail, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { compose, eligible, manual, sender } from "@/lib/clubMail.mjs";
+import { sendCertificateEmail } from "@/services/certificates";
+import type { Certificate } from "@/types";
+import type { Achievement } from "@/services/achievements";
+
+type Props = {
+  eventId: string;
+  changeEvent: (id: string) => void;
+  events: { id: string; title: string }[];
+  certificates: Certificate[];
+  results: Achievement[];
+  onComplete: () => void;
+};
+export function ClubMail({
+  eventId,
+  changeEvent,
+  events,
+  certificates,
+  results,
+  onComplete,
+}: Props) {
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [focus, setFocus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [winnersOnly, setWinnersOnly] = useState(false);
+  const [report, setReport] = useState<string[]>([]);
+  const [sent, setSent] = useState<Set<string>>(new Set());
+  const stop = useRef(false);
+  const config = useQuery({
+    queryKey: ["club-mail-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/club-mail");
+      if (!res.ok) throw Error();
+      return (await res.json()).configured === true;
+    },
+    retry: false,
+  });
+  const all = eventId
+    ? certificates.filter(
+        (c) =>
+          c.eventId === eventId &&
+          (!winnersOnly || c.recipientCategory === "winner"),
+      )
+    : [];
+  const ready = all.filter(
+    (c) => eligible(c) && !sent.has(c.id) && c.eventTitle,
+  );
+  const previews = ready.length ? ready : all.filter(c=>c.status==="issued" && c.eventTitle);
+  const current = previews.find((c) => c.id === focus) || previews[0];
+  const project = (c: Certificate) =>
+    results.find(
+      (r) =>
+        r.event_id === eventId &&
+        r.student_name.trim().toLowerCase() ===
+          c.recipientName.trim().toLowerCase(),
+    )?.project_name || "";
+  const draft =
+    current &&
+    compose({
+      name: current.recipientName,
+      event: current.eventTitle,
+      role: current.role,
+      category: current.recipientCategory,
+      number: current.certificateNumber,
+      type: current.certificateType,
+      token: current.verificationToken,
+      project: project(current),
+      note: notes[current.id] || "",
+    });
+  async function send(test: boolean) {
+    if (busy || !current || !config.data || (!test && !ready.length)) return;
+    setBusy(true);
+    stop.current = false;
+    setReport([]);
+    try {
+      for (const c of test ? [current] : ready) {
+        if (stop.current) break;
+        try {
+          await sendCertificateEmail(c, {
+            testRecipientEmail: test ? sender : undefined,
+            note: notes[c.id],
+            project: project(c),
+          });
+          if (!test) setSent((prev) => new Set([...prev, c.id]));
+          setReport((prev) => [
+            ...prev,
+            (test ? "Test to club" : c.recipientName) +
+              " · accepted by provider",
+          ]);
+        } catch (e) {
+          setReport((prev) => [
+            ...prev,
+            c.recipientName +
+              " · " +
+              (e instanceof Error ? e.message : "Sending failed") +
+              " Batch paused.",
+          ]);
+          break;
+        }
+        if (!test) await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+    } finally {
+      setBusy(false);
+      onComplete();
+    }
+  }
+  return (
+    <section className="rounded-2xl border p-5 bg-card space-y-4">
+      <h3 className="flex items-center gap-2 font-semibold text-xl">
+        <Mail className="text-primary" />
+        Personalized certificate emails
+      </h3>
+      <p className="text-sm">
+        From {sender} · One private message and signed PDF per certificate
+      </p>
+      {!config.isLoading && !config.data && (
+        <div className="rounded-xl bg-amber-500/10 p-4 text-sm" role="status">
+          {config.isError
+            ? "Unable to check the sender."
+            : "Setup required. Verify srmap.edu.in in Resend, add RESEND_API_KEY to the Vercel production environment and redeploy."}{" "}
+          Sending is disabled.
+        </div>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <select
+          aria-label="Email event"
+          className="rounded-lg border bg-background p-2 max-w-full"
+          disabled={busy}
+          value={eventId}
+          onChange={(e) => {
+            changeEvent(e.target.value);
+            setReport([]);
+          }}
+        >
+          <option value="">Choose an event</option>
+          {events.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.title}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Recipients"
+          className="rounded-lg border bg-background p-2"
+          disabled={busy}
+          value={winnersOnly ? "winners" : "all"}
+          onChange={(e) => setWinnersOnly(e.target.value === "winners")}
+        >
+          <option value="all">All certificate recipients</option>
+          <option value="winners">Winners only</option>
+        </select>
+      </div>
+      {eventId && (
+        <p className="text-sm font-semibold">
+          {ready.length} ready · {all.length - ready.length} excluded ·{" "}
+          {all.filter((c) => manual(c.certificateNumber)).length} already
+          emailed manually
+        </p>
+      )}
+      {current && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="space-y-3 min-w-0">
+            <label className="block text-sm font-medium">
+              Review a recipient
+              <select
+                disabled={busy}
+                className="mt-2 w-full rounded-lg border bg-background p-2"
+                value={current.id}
+                onChange={(e) => setFocus(e.target.value)}
+              >
+                {previews.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.recipientName} · {c.recipientEmail} ·{" "}
+                    {c.certificateNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium">
+              Personal note for {current.recipientName} (optional)
+              <textarea
+                disabled={busy}
+                className="mt-2 rounded-lg border bg-background p-3 w-full"
+                rows={4}
+                maxLength={800}
+                value={notes[current.id] || ""}
+                placeholder="Mention a detail you appreciated about their work."
+                onChange={(e) =>
+                  setNotes({ ...notes, [current.id]: e.target.value })
+                }
+              />
+            </label>
+            <p className="text-sm break-all">
+              Attachment · {current.certificateNumber}.pdf
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Notes last until you leave this tab. Keep the page open until
+              sending finishes. The send button includes every ready recipient
+              in the selected group.
+            </p>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                disabled={busy || !config.data}
+                onClick={() => send(true)}
+              >
+                Test to club
+              </Button>
+              <Button
+                disabled={busy || !config.data || !ready.length}
+                onClick={() => send(false)}
+              >
+                <Send size={15} className="mr-2" />
+                Send {ready.length} personalized emails
+              </Button>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <p className="mb-2 text-sm font-semibold break-words">
+              {draft.subject}
+            </p>
+            <iframe
+              title="Personalized message preview"
+              sandbox=""
+              className="h-96 w-full rounded-xl border bg-white"
+              srcDoc={draft.html}
+            />
+          </div>
+        </div>
+      )}
+      {busy && (
+        <Button variant="outline" onClick={() => (stop.current = true)}>
+          Stop after current email
+        </Button>
+      )}
+      <div aria-live="polite" className="text-sm max-h-48 overflow-auto">
+        {report.map((r, i) => (
+          <p key={i}>{r}</p>
+        ))}
+      </div>
+    </section>
+  );
+}

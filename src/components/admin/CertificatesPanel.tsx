@@ -1,3 +1,5 @@
+import {ClubMail} from "./certificates/ClubMail";
+import {manual,eligible} from "@/lib/clubMail.mjs";
 import {listAchievements} from "@/services/achievements";
 import {WINNER_PLACES} from "@/lib/certificateRoles";
 import {WinnerBoard} from "./certificates/WinnerBoard";
@@ -150,7 +152,7 @@ function downloadTextFile(content: string, fileName: string, mimeType: string) {
 
 export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"directory" | "distribution" | "single" | "batch" | "logs">("directory");
+  const [activeTab, setActiveTab] = useState<"directory" | "distribution" | "mail" | "single" | "batch" | "logs">("directory");
   const [eventId, setEventId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "issued" | "revoked">("all");
@@ -583,12 +585,13 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
       </div>
 
       {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "directory" | "distribution" | "single" | "batch" | "logs")} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "directory" | "distribution" | "mail" | "single" | "batch" | "logs")} className="space-y-4">
         <TabsList className="flex w-full h-auto flex-wrap justify-start gap-1 p-1.5">
           <TabsTrigger value="directory" className="gap-2 text-xs sm:text-sm font-semibold">
             <Award className="h-4 w-4" />
             Registry
           </TabsTrigger>
+          <TabsTrigger value="mail" className="gap-2"><Mail size={16}/>Personalized email</TabsTrigger>
           <TabsTrigger value="distribution" className="gap-2 text-xs sm:text-sm font-semibold">
             <Mail className="h-4 w-4" />
             Bulk Distribution
@@ -800,7 +803,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                               }
                               className="text-[10px] uppercase font-semibold"
                             >
-                              {cert.emailStatus === "sent" ? "Accepted" : cert.emailStatus}
+                              {manual(cert.certificateNumber) ? "Mailed manually" : cert.emailStatus === "sent" ? "Accepted" : cert.emailStatus}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
@@ -865,7 +868,7 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
                                   size="icon"
                                   className="h-7 w-7 text-blue-600 hover:text-blue-700"
                                   onClick={() => sendEmailMutation.mutate(cert)}
-                                  disabled={sendEmailMutation.isPending || cert.status !== "issued" || cert.emailStatus === "sent"}
+                                  disabled={sendEmailMutation.isPending || !eligible(cert)}
                                   title={cert.emailStatus === "failed" ? "Retry certificate email" : cert.emailStatus === "sent" ? "Accepted by provider" : "Send certificate email"}
                                 >
                                   <Mail className="h-3.5 w-3.5" />
@@ -950,6 +953,9 @@ export function CertificatesPanel({ createdBy }: { createdBy: string | null }) {
           </Card>
         </TabsContent>
 
+        <TabsContent value="mail" forceMount className="data-[state=inactive]:hidden">
+          <ClubMail eventId={eventId} events={events||[]} certificates={certificates||[]} results={results} changeEvent={changeEvent} onComplete={invalidate}/>
+        </TabsContent>
         <TabsContent value="distribution" className="space-y-4">
           <BulkCertificateDistribution
             certificates={(certificates || []).filter((certificate) => selectedCertIds.has(certificate.id))}

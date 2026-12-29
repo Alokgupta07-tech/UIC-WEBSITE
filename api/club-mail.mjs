@@ -1,0 +1,169 @@
+import { createClient } from "@supabase/supabase-js";
+import { compose, manual, sender, eligible } from "../src/lib/clubMail.mjs";
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const fail = (code, error) => res.status(code).json({ error });
+  const key = process.env.RESEND_API_KEY;
+  if (req.method === "GET") return res.json({ configured: !!key });
+  if (req.method !== "POST") return fail(405, "POST required");
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return fail(401, "Sign in again.");
+  if (!key) return fail(503, "Add RESEND_API_KEY in Vercel and redeploy.");
+  const db = createClient(
+    process.env.VITE_SUPABASE_URL,
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: { headers: { Authorization: auth } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
+  const {
+    data: { user },
+  } = await db.auth.getUser(auth.slice(7));
+  if (!user) return fail(401, "Sign in again.");
+  const { data: roles } = await db
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .in("role", ["admin", "super_admin"]);
+  if (!roles?.length) return fail(403, "Admin access required.");
+  const {
+    id,
+    number,
+    pdf,
+    test,
+    note = "",
+    project = "",
+    recipient,
+    name,
+    event,
+    role,
+  } = req.body || {};
+  if (
+    typeof id !== "string" ||
+    typeof pdf !== "string" ||
+    !pdf.startsWith("JVBERi0") ||
+    pdf.length > 4100000 ||
+    typeof note !== "string" ||
+    note.length > 800 ||
+    typeof project !== "string" ||
+    project.length > 200
+  )
+    return fail(400, "Invalid message or PDF.");
+  if (test && test !== sender && test !== user.email)
+    return fail(403, "Tests can only go to the club or your signed-in email.");
+  const { data: c } = await db
+    .from("certificates")
+    .select(
+      "id,status,certificate_number,recipient_email,recipient_name,recipient_category,role,certificate_type,verification_token,events(title)",
+    )
+    .eq("id", id)
+    .single();
+  if (
+    !c ||
+    c.status !== "issued" ||
+    c.certificate_number !== number ||
+    c.recipient_email !== recipient ||
+    name !== c.recipient_name ||
+    event !== c.events?.title ||
+    role !== c.role
+  )
+    return fail(409, "Certificate changed. Refresh before sending.");
+  if (
+    !test &&
+    !eligible({
+      status: c.status,
+      certificateNumber: number,
+      recipientEmail: recipient,
+      emailStatus: "pending",
+    })
+  )
+    return fail(
+      409,
+      manual(number) ? "Already emailed manually." : "Invalid recipient.",
+    );
+  const mail = compose({
+    name,
+    event,
+    role,
+    category: c.recipient_category,
+    type: c.certificate_type,
+    number,
+    token: c.verification_token,
+    note,
+    project,
+  });
+  if (!test) {
+    const { data, error } = await db
+      .from("certificates")
+      .update({ email_status: "sending", email_error: null })
+      .eq("id", id)
+      .eq("status", "issued")
+      .eq("recipient_email", recipient)
+      .or("email_status.is.null,email_status.in.(pending,failed)")
+      .select("id");
+    if (error || data?.length !== 1)
+      return fail(
+        409,
+        "Could not reserve this certificate. Refresh and check its email status.",
+      );
+  }
+  const uncertain =
+    "Check the Resend activity log before retrying. Delivery status is unknown.";
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+        "Idempotency-Key": test
+          ? "test-" + crypto.randomUUID()
+          : "uic-cert-" + id,
+      },
+      body: JSON.stringify({
+        ...mail,
+        subject: (test ? "[Test] " : "") + mail.subject,
+        from: "Team Unstop Igniters Club <" + sender + ">",
+        to: [test || recipient],
+        attachments: [{ filename: number + ".pdf", content: pdf }],
+      }),
+      signal: AbortSignal.timeout(18000),
+    });
+    const result = await response.json();
+    if (
+      response.status >= 500 ||
+      response.status === 409 ||
+      response.status === 408 ||
+      (response.ok && !result.id)
+    )
+      return fail(502, uncertain);
+    const error = response.ok
+      ? null
+      : "Resend rejected this message (" +
+        response.status +
+        "). Check the verified domain, API key and sending limits.";
+    if (!test) {
+      const update = await db
+        .from("certificates")
+        .update({
+          email_status: error ? "failed" : "sent",
+          email_sent_at: error ? null : new Date().toISOString(),
+          email_error: error,
+        })
+        .eq("id", id)
+        .eq("email_status", "sending")
+        .select("id");
+      if (update.error || !update.data?.length)
+        return fail(
+          502,
+          response.ok
+            ? "Provider accepted. Registry update failed. Do not resend."
+            : uncertain,
+        );
+    }
+    if (error) return fail(422, error);
+    return res.json({ success: true, messageId: result.id });
+  } catch {
+    return fail(502, uncertain);
+  }
+}
