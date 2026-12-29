@@ -3,6 +3,7 @@ import { FeaturesSection } from "@/components/home/FeaturesSection";
 import { UpcomingEventsSection } from "@/components/home/UpcomingEventsSection";
 import { TeamPreviewSection } from "@/components/home/TeamPreviewSection";
 import { CTASection } from "@/components/home/CTASection";
+import { FeaturedProjects } from "@/components/achievements/FeaturedProjects";
 import { Layout } from "@/components/layout/Layout";
 import { Seo } from "@/components/seo/Seo";
 import { useOrganizationJsonLd } from "@/components/seo/JsonLd";
@@ -21,6 +22,7 @@ const Index = () => {
       <Seo {...seoForPath("/")} jsonLd={orgJsonLd} />
       <HeroSection />
       <FeaturesSection />
+      <FeaturedProjects />
       <UpcomingEventsSection />
       <TeamPreviewSection />
       <CTASection />

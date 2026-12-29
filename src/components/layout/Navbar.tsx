@@ -11,7 +11,7 @@ const navLinks = [
   { name: "Events",  href: "/events" },
   { name: "Team",    href: "/team" },
   { name: "Gallery", href: "/gallery" },
-  { name: "Certified Students", href: "/certified-students" },
+  { name: "Achievements", href: "/achievements" },
   { name: "Resources", href: "/resources" },
   { name: "About",   href: "/about" },
   { name: "Contact", href: "/contact" },

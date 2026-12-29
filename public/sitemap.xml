@@ -35,4 +35,5 @@
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
+  <url><loc>https://uic-website-seven.vercel.app/achievements</loc></url>
 </urlset>

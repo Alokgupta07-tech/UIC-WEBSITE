@@ -21,6 +21,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Plus, Settings, Image, CalendarPlus, Users, Pencil, Shield, Eye, EyeOff, Crown, UploadCloud, Play, X, Folder, Ticket, Download, Printer, Award, Trophy } from "lucide-react";
 import { CertificatesPanel } from "@/components/admin/CertificatesPanel";
 import { CertifiedStudentsPanel } from "@/components/admin/CertifiedStudentsPanel";
+import { AchievementsPanel } from "@/components/admin/AchievementsPanel";
 import { AttendancePanel } from "@/components/admin/AttendancePanel";
 import { ContestAdmin } from "@/components/admin/ContestAdmin";
 import { getSettings, updateSettings } from "@/services/settings";
@@ -598,10 +599,14 @@ const Admin = () => {
             <TabsTrigger value="attendance"><Ticket className="mr-2 h-4 w-4" />Attendance</TabsTrigger>
             <TabsTrigger value="certificates"><Award className="mr-2 h-4 w-4" />Certificates</TabsTrigger>
             <TabsTrigger value="certified-students"><Award className="mr-2 h-4 w-4" />Certified Students</TabsTrigger>
+            <TabsTrigger value="achievements"><Trophy className="mr-2 h-4 w-4" />Achievements</TabsTrigger>
             <TabsTrigger value="contest"><Trophy className="mr-2 h-4 w-4" />Contest</TabsTrigger>
           </TabsList>
 
           {/* Certified Students */}
+          <TabsContent value="achievements">
+            <AchievementsPanel />
+          </TabsContent>
           <TabsContent value="certified-students">
             <CertifiedStudentsPanel />
           </TabsContent>
