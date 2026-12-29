@@ -1,3 +1,4 @@
+import { google } from "../src/lib/clubOAuth.mjs";
 import { gmailMessage } from "../src/lib/gmailMessage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { compose, manual, sender, eligible } from "../src/lib/clubMail.mjs";
@@ -9,8 +10,8 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return fail(405, "POST required");
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) return fail(401, "Sign in again.");
-  const gmail = req.headers["x-club-gmail"];
-  if (!key && !gmail) return fail(503, "Connect Gmail in Personalized email.");
+  let gmail = req.headers["x-club-gmail"];
+
   const db = createClient(
     process.env.VITE_SUPABASE_URL,
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -29,6 +30,20 @@ export default async function handler(req, res) {
     .eq("user_id", user.id)
     .in("role", ["admin", "super_admin"]);
   if (!roles?.length) return fail(403, "Admin access required.");
+  const action = req.body?.gmailAction;
+  if (action) {
+    if (!["status", "forget", "link"].includes(action))
+      return fail(400, "Invalid action.");
+    try {
+      const result = await google(user, action, req.body.code);
+      return result.error ? fail(400, result.error) : res.json(result);
+    } catch {
+      return fail(
+        503,
+        "Could not update Gmail. Check the server configuration.",
+      );
+    }
+  }
   const {
     id,
     number,
@@ -84,6 +99,16 @@ export default async function handler(req, res) {
       409,
       manual(number) ? "Already emailed manually." : "Invalid recipient.",
     );
+  if (!gmail && user.app_metadata?.club_gmail) {
+    try {
+      const result = await google(user, "refresh");
+      if (!result.access) return fail(503, result.error);
+      gmail = result.access;
+    } catch {
+      return fail(503, "Cannot renew Gmail access. Reconnect Gmail.");
+    }
+  }
+  if (!gmail && !key) return fail(503, "Connect Gmail in Personalized email.");
   const googleHeaders = {
     Authorization: "Bearer " + gmail,
     "Content-Type": "application/json",

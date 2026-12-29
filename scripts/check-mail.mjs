@@ -60,3 +60,34 @@ assert.equal(await gmailTest(),200)
 assert.equal(sent.length,1)
 assert(sent[0].includes("To: "+sender+"\r\n")&&sent[0].includes(c.pdf)&&sent[0].includes(c.number+".pdf"))
 console.log("Gmail mock passed")
+
+// Simulate a new browser session with no Gmail token in the request.
+Object.assign(process.env,{GMAIL_CLIENT_SECRET:"mock",GMAIL_STORAGE_KEY:"ab".repeat(32),SUPABASE_SERVICE_ROLE_KEY:"mock"})
+let saved={},uid="af5bc561-51b9-4fa5-bff2-164e8398208d"
+const prior=globalThis.fetch
+globalThis.fetch=async(url,options={})=>{
+ const path=new URL(url).pathname
+ if(path==="/auth/v1/user")return Response.json({id:uid,app_metadata:saved})
+ if(path==="/auth/v1/admin/users/"+uid){
+ saved=JSON.parse(options.body).app_metadata
+ return Response.json({id:uid,app_metadata:saved})
+ }
+ if(path==="/token"){
+ if(options.body.get("grant_type")==="refresh_token")assert.equal(options.body.get("refresh_token"),"private-refresh")
+ return Response.json({access_token:"mock",refresh_token:"private-refresh",scope:"https://www.googleapis.com/auth/gmail.send"})
+ }
+ return prior(url,options)
+}
+email="wrong@example.org"
+assert.equal(await send({gmailAction:"link",code:"mock"}),400)
+email=sender
+assert.equal(await send({gmailAction:"link",code:"mock"}),200)
+assert(saved.club_gmail&&!saved.club_gmail.includes("private-refresh"))
+uid="another-admin"
+assert.equal(await send({...c,test:sender}),503)
+uid="af5bc561-51b9-4fa5-bff2-164e8398208d"
+assert.equal(await send({...c,test:sender}),200)
+assert.equal(await send({gmailAction:"forget"}),200)
+assert.equal(saved.club_gmail,null)
+assert.equal(await send({...c,test:sender}),503)
+console.log("Saved Gmail, admin isolation, renewal and disconnect checks passed")

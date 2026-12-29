@@ -1,5 +1,7 @@
 import {
   connect,
+  gmailAction,
+  rememberGmail,
   disconnect,
   gmailExpiry,
   loadGoogle,
@@ -39,11 +41,8 @@ export function ClubMail({
   const stop = useRef(false);
   const config = useQuery({
     queryKey: ["club-mail-status"],
-    queryFn: async () => {
-      const res = await fetch("/api/club-mail");
-      if (!res.ok) throw Error();
-      return (await res.json()).configured === true;
-    },
+    queryFn: () => gmailAction("status"),
+    gcTime: 0,
     retry: false,
   });
   const [until, setUntil] = useState(() => gmailExpiry());
@@ -63,7 +62,10 @@ export function ClubMail({
       return () => clearTimeout(timer);
     }
   }, [until]);
-  const connected = config.data || !!gmailHeaders()["X-Club-Gmail"];
+  const connected =
+    config.data?.linked ||
+    config.data?.configured ||
+    !!gmailHeaders()["X-Club-Gmail"];
   const all = eventId
     ? certificates.filter(
         (c) =>
@@ -151,30 +153,66 @@ export function ClubMail({
         <p>
           {until
             ? "Gmail connected until " + new Date(until).toLocaleTimeString()
-            : config.data
-              ? "Server sender configured."
-              : "Connect the club Google account for this session. Allow sending, then use Test to club before sending the batch."}
+            : config.data?.linked
+              ? "Gmail saved for your admin account. Access renews automatically."
+              : config.data?.configured
+                ? "Server sender configured."
+                : config.data?.available
+                  ? "Save Gmail once to send certificates across admin sessions."
+                  : "Connect the club Google account for this session. Allow sending, then use Test to club before sending the batch."}
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy || !loaded}
-          onClick={async () => {
-            setError("");
-            if (until) {
-              disconnect();
-              setUntil(0);
-              return;
-            }
-            try {
-              setUntil(await connect());
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
-        >
-          {until ? "Disconnect Gmail" : "Connect Gmail"}
-        </Button>
+        {!until && config.data?.available && (
+          <Button
+            type="button"
+            disabled={busy || (!loaded && !config.data.linked)}
+            onClick={async () => {
+              setError("");
+              setBusy(true);
+              try {
+                if (config.data?.linked) await gmailAction("forget");
+                else await rememberGmail();
+                await config.refetch();
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {config.data.linked
+              ? "Forget saved Gmail"
+              : "Save Gmail connection"}
+          </Button>
+        )}
+        {!config.data?.linked && (
+          <>
+            {" "}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || !loaded}
+              onClick={async () => {
+                setError("");
+                if (until) {
+                  disconnect();
+                  setUntil(0);
+                  return;
+                }
+                try {
+                  setUntil(await connect());
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              {until
+                ? "Disconnect Gmail"
+                : config.data?.available
+                  ? "Use for this session"
+                  : "Connect Gmail"}
+            </Button>
+          </>
+        )}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="flex flex-wrap gap-3">
